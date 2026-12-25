@@ -7,7 +7,9 @@ import { useEffect } from "react";
 
 export default function Page() {
   useEffect(() => {
-    useCharacterStore.getState().setCharacter(testRogue);
+    if (!useCharacterStore.getState().character) {
+      useCharacterStore.getState().setCharacter(testRogue);
+    }
   }, []);
   // if (!useCharacterStore((s) => s.character)) {
   // 	return (

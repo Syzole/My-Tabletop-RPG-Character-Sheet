@@ -27,16 +27,14 @@ export function getModifiers(character: Character, context: ModifierContext): nu
 			const mode = mod.mode ?? "add";
 			if (mode === "add") {
 				add += modifierValue;
-				return add;
 			} else if (mode === "override") {
 				// choose highest override, or last one, whatever rule you like
 				override = override == null ? modifierValue : Math.max(override, modifierValue);
-				return override;
 			}
 		}
 	}
 
-	return null;
+	return override ?? (add || null);
 }
 
 /**

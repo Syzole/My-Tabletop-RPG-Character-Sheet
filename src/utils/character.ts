@@ -12,21 +12,14 @@ import { getModifiers } from "./modifiers";
 
 //TODO: add something to check if they are like a tortle or something that mods ac
 export function calculateAC(character: Character): number {
-  const armorClass =
-    character.armor && character.armor.equipped
-      ? character.armor.armorClass
-      : 10;
   const dexterityModifier = getModifier(character.baseStats.dexterity);
 
-  //check if there is a max dexterity modifier for the armor
-  if (character.armor?.maxDexBonus !== undefined) {
-    return Math.min(
-      armorClass + dexterityModifier,
-      armorClass + character.armor.maxDexBonus,
-    );
+  if (character.armor?.equipped) {
+    const maxDex = character.armor.maxDexBonus ?? dexterityModifier;
+    return character.armor.armorClass + Math.min(dexterityModifier, maxDex);
   }
 
-  return armorClass + dexterityModifier;
+  return 10 + dexterityModifier;
 }
 
 // TODO: add something to check if they are like a swashbuckler or something that modifies initiative
