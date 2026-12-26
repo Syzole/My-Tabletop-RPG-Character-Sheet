@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Item, ItemType, Armor } from "@/types/item";
 import useCharacterStore from "@/stores/CharacterStore";
 import NewItemForm from "@/components/charBox/newItemForm";
+import ItemPicker from "@/components/charBox/itemPicker";
 import useFocusStore from "@/stores/FocusStore";
 
 function isArmorItem(item: Item): item is Armor {
@@ -12,6 +13,7 @@ export default function InventoryBox() {
     const { character, updateCharacterField } = useCharacterStore();
     const { setFocusItem } = useFocusStore();
     const [ showNewItemForm, setShowNewItemForm ] = useState(false);
+    const [ showItemPicker, setShowItemPicker ] = useState(false);
 
     if (character == null) return <></>;
 
@@ -19,6 +21,11 @@ export default function InventoryBox() {
         if (!character) return;
         updateCharacterField("equipment", { ...character.equipment, [ name ]: item });
         setShowNewItemForm(false);
+    }
+
+    function handleSelectItem(name: string, item: Item) {
+        if (!character) return;
+        updateCharacterField("equipment", { ...character.equipment, [ name ]: structuredClone(item) });
     }
 
     if (showNewItemForm) {
@@ -32,9 +39,20 @@ export default function InventoryBox() {
 
     return (
         <div>
-            <button className="btn" onClick={ () => setShowNewItemForm(true) }>
+            <button className="btn" onClick={ () => setShowItemPicker(true) }>
                 Add Item
             </button>
+
+            { showItemPicker && (
+                <ItemPicker
+                    onSelect={ handleSelectItem }
+                    onCustom={ () => {
+                        setShowItemPicker(false);
+                        setShowNewItemForm(true);
+                    } }
+                    onClose={ () => setShowItemPicker(false) }
+                />
+            ) }
 
             <table style={ { width: "100%", borderCollapse: "collapse" } }>
                 <thead>

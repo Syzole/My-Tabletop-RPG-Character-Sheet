@@ -28,12 +28,13 @@ A Next.js App Router app that renders a D&D 5e character sheet in the browser. T
 | `src/constants/featureSources.ts` | **The feature pipeline.** Source order, collect/update per source, class catalog copy. |
 | `src/constants/classData.ts` | App-side class registry: merges private generated catalogs with app-side class data, applies feature scaling overlays (Rogue Sneak Attack), and exports subclass levels, spell-pick options, draconic ancestors, and starting spellcasting. Import class maps/options from here. |
 | `src/constants/spells.ts` | Generated PHB Sorcerer cantrips and 1st-level spells (from `private-assets/sources/spells`) used for starting spell picks. |
+| `src/constants/items.ts` | Generated PHB base items (from `private-assets/sources/items-base.json` via `private-assets/scripts/convertItems.ts`) used by the inventory picker. Committed app-side so the app works offline. |
 | `src/constants/featureUpgrades.ts`, `backgrounds.ts`, `character.ts` | Tables and constants. `backgrounds.ts` is the current background data. |
 | `src/classes/rouge.ts` | Starting info (proficiencies, equipment, skills) for Rogue; features come from the private generated catalog. |
 | `src/classes/sorcerer.ts` | Sorcerer starting info, draconic ancestor damage types, starting spellcasting/slots, and re-exports of the generated PHB feature/subclass catalogs. |
 | `src/classes/generated/sorcerer.*.ts` | App-side generated PHB Sorcerer features and subclasses (Draconic Bloodline, Wild Magic), produced from `private-assets/sources/class/class-sorcerer.json` via the private converters. |
 | `src/components/charSheets/newCharSheet.tsx` | The sheet layout: stats, skills, HP, AC, etc. |
-| `src/components/charBox/*` | Tabs: Actions, Spells, Inventory, Character features. |
+| `src/components/charBox/*` | Tabs: Actions, Spells, Inventory (`inventoryBox` with the PHB base-item picker in `itemPicker.tsx` and custom-item form `newItemForm.tsx`), Character features. |
 | `src/components/lib/*` | Focus panel cards (`FocusCol`, `ItemCard`, `FeatureCard`). |
 | `src/private-assets/` | Submodule. Species data, generated class/subclass features, class starting info, mocks, converter scripts, and raw `sources/` data (see below). Treat generated files as read-only; regenerate with the scripts there. |
 | `src/private-assets/sources/` | **Where to pull game data from.** Raw 5etools JSON (classes, spells, species, etc.) — the canonical source for new or expanded options. Read-only; never hand-edit. See "Pulling data from `sources`". |
@@ -75,7 +76,7 @@ Two rules that follow from this:
 - **Classes:** `sources/class/class-<name>.json` (PHB/XPHB blocks with hit die, saving throws, skill lists, starting equipment, and feature/subclass references).
 - **Spells:** `sources/spells/spells-phb.json` (definitions) plus `sources/spells/sources.json` (which class learns which spell). Spell definitions do not carry a class list, so filter `sources.json` for `{ name: "<Class>", source: "PHB" }` first; names missing from `spells-phb.json` come from other source files.
 - **Conversion:** prefer the existing converters in `src/private-assets/scripts/` (`convertclass.ts`, `convertSubclass.ts`, ...). `convertSubclass.ts` currently has a stale `@/scripts/fiveEtoolsText` import; copy it to gitignored `src/scripts/` and fix the import to `@/private-assets/scripts/fiveEtoolsText` rather than editing the submodule.
-- **Where output goes:** generated Sorcerer files live app-side in `src/classes/generated/`; generated spells live in `src/constants/spells.ts` (regenerate with gitignored `src/scripts/genSpells.mjs`; it maps schools, time, range, components, durations, saves, attack rolls, damage, ritual, cantrip scaling, and strips 5etools tags). Do not hand-edit generated files or anything under `private-assets`.
+- **Where output goes:** generated Sorcerer files live app-side in `src/classes/generated/`; generated spells live in `src/constants/spells.ts` (regenerate with gitignored `src/scripts/genSpells.mjs`; it maps schools, time, range, components, durations, saves, attack rolls, damage, ritual, cantrip scaling, and strips 5etools tags); PHB base items live in `src/constants/items.ts` (regenerate with `npx tsx --tsconfig tsconfig.json src/private-assets/scripts/convertItems.ts`). Do not hand-edit generated files or anything under `private-assets`.
 - **Wiring:** new generated data must still be registered in `src/constants/classData.ts` (feature map, subclass map, starting info, subclass level, spell-pick options, etc.) before the UI or `createCharacter` will use it. Scratch scripts under `src/scripts/` are gitignored.
 
 ## Where a change usually goes
@@ -100,5 +101,5 @@ Two rules that follow from this:
 - **`page.tsx` only loads the mock when the store is empty.** Keep that guard, or creating a character stops working.
 - **Some helpers read the store directly.** `calculateSpellAttackBonus` / `calculateSpellSaveDC` in `utils/spell.ts` read `useCharacterStore`; most others take `Character` as a parameter. Prefer passing `character` in new code.
 - **`castSpell` and the restore helpers mutate `spellcasting` in place** before saving. Copy before editing if you touch them.
-- **No test runner.** `npm run lint` currently fails (mostly `no-explicit-any`), and `tsc --noEmit` reports errors only from `private-assets/scripts`. Verify rule changes with a throwaway script or the `smoke*.ts` scripts in `private-assets/scripts` (some are stale; `smokeFeatureUnlocks.ts` passes, `smokeSpecies.ts` currently has broken imports).
+- **No test runner.** `npm run lint` passes; `tsc --noEmit` reports errors only from `private-assets/scripts`. Verify rule changes with a throwaway script or the `smoke*.ts` scripts in `private-assets/scripts` (some are stale; `smokeFeatureUnlocks.ts` passes, `smokeItems.ts` passes, `smokeSpecies.ts` currently has broken imports).
 - **`src/private-assets` is a git submodule** with a private remote. Do not move app logic into it; do not edit generated data by hand.
