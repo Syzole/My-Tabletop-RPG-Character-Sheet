@@ -5,7 +5,12 @@ import {
   getBackgroundStartingEquipment,
   type BackgroundSelectionKey,
 } from "@/constants/backgrounds";
-import { CLASS_STARTING_INFO } from "@/private-assets/data/classStartingInfo";
+import {
+  CLASS_STARTING_INFO,
+  CLASS_SUBCLASS_LEVEL,
+  DRACONIC_ANCESTORS,
+  STARTING_SPELLCASTING,
+} from "@/constants/classData";
 import { species as SPECIES_DATA } from "@/private-assets/data/species";
 import type { ChoiceItem, ChoiceOption } from "@/types/class";
 import type { Character } from "@/types/character";
@@ -48,6 +53,10 @@ export type CreateCharacterInput = {
   baseStats?: Partial<Stats>;
   selectedSkills?: SkillName[];
   classEquipmentSelections?: Record<number, string>;
+  expertiseSelections?: string[];
+  dragonAncestor?: string;
+  selectedCantrips?: string[];
+  selectedSpells?: string[];
   hpMode?: HpMode;
   manualHpByLevel?: number[];
 };
@@ -180,6 +189,11 @@ function calculateHitPoints(
 export function createCharacter(input: CreateCharacterInput): Character {
   const level = Math.min(20, Math.max(1, input.level ?? 1));
   const classDisplayName = input.classDisplayName.trim();
+  const requestedSubclass = input.subclass?.trim() || undefined;
+  const subclass =
+    requestedSubclass && level >= (CLASS_SUBCLASS_LEVEL[classDisplayName] ?? 1)
+      ? requestedSubclass
+      : undefined;
   const classStartingInfo = CLASS_STARTING_INFO[classDisplayName];
   const backgroundKey = input.backgroundKey ?? CUSTOM_BACKGROUND_KEY;
   const backgroundName =
@@ -274,6 +288,43 @@ export function createCharacter(input: CreateCharacterInput): Character {
     resolved.languages ? [...resolved.languages] : [],
   );
 
+  const features = copyUnlockedClassFeatures({
+    class: classDisplayName,
+    subclass,
+    level,
+  }).features;
+
+  const expertiseFeature = features["Expertise"];
+  if (expertiseFeature && input.expertiseSelections?.length) {
+    const expertisePicks = [...new Set(input.expertiseSelections)].filter(
+      (pick) =>
+        pick === "thieves' tools"
+          ? proficiencies.tools.has(pick)
+          : skills[pick as SkillName]?.proficient === "proficient",
+    );
+    if (expertisePicks.length > 0) {
+      expertiseFeature.selection = new Set(expertisePicks);
+      for (const pick of expertisePicks) {
+        if (pick in skills) {
+          const skill = pick as SkillName;
+          skills[skill] = { ...skills[skill], proficient: "expertise" };
+        }
+      }
+    }
+  }
+
+  const draconicFeature = features["Draconic Bloodline"];
+  const dragonAncestor = input.dragonAncestor?.trim();
+  if (
+    subclass === "Draconic Bloodline" &&
+    draconicFeature &&
+    dragonAncestor &&
+    dragonAncestor in DRACONIC_ANCESTORS
+  ) {
+    draconicFeature.selection = new Set([dragonAncestor]);
+    proficiencies.languages.add("Draconic");
+  }
+
   return {
     name: input.name.trim() || "Unnamed",
     playerName: input.playerName?.trim() ?? "",
@@ -281,7 +332,7 @@ export function createCharacter(input: CreateCharacterInput): Character {
     background: backgroundName,
     alignment: input.alignment?.trim() ?? "True Neutral",
     class: classDisplayName,
-    subclass: input.subclass?.trim() || undefined,
+    subclass,
     level,
     baseStats,
     proficiencyBonus:
@@ -312,11 +363,11 @@ export function createCharacter(input: CreateCharacterInput): Character {
       platinum: 0,
       electrum: 0,
     },
-    features: copyUnlockedClassFeatures({
-      class: classDisplayName,
-      subclass: input.subclass?.trim() || undefined,
-      level,
-    }).features,
+    features,
+    spellcasting: STARTING_SPELLCASTING[classDisplayName]?.(level, {
+      cantrips: input.selectedCantrips,
+      leveled: input.selectedSpells,
+    }),
     backgroundFeatures: {},
   };
 }

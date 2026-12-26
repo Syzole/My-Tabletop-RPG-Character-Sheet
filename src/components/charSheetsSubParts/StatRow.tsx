@@ -4,7 +4,7 @@ function StatRow(props: {
 	classes?: string;
 	defaultValue: string | number | readonly string[] | undefined;
 	//onChange: (arg0: any, arg1: string) => void;
-	name: any;
+	name: string;
 	label: React.ReactNode;
 }) {
 	let classes = "d-and-d-statrow";

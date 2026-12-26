@@ -9,7 +9,7 @@ import {
 type CharacterStore = {
   character: Character | null;
   setCharacter: (character: Character) => void;
-  updateCharacterField: (key: keyof Character, value: any) => void;
+  updateCharacterField: <K extends keyof Character>(key: K, value: Character[K]) => void;
   /** Level up and clone newly unlocked class/subclass catalog features onto the character. */
   levelUpCharacter: () => string[];
 };

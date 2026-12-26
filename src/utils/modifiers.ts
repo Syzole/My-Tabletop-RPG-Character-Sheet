@@ -82,13 +82,13 @@ function resolveModifierValue(character: Character, mod: ModifierSpec): number |
  */
 export function resolveValueFrom(character: Character, path: string): number | null {
 	const parts = path.split(".");
-	let value: any = character;
+	let value: unknown = character;
 
 	for (const part of parts) {
 		if (value == null || typeof value !== "object") {
 			return null;
 		}
-		value = value[part];
+		value = (value as Record<string, unknown>)[part];
 	}
 
 	// Ensure we got a number

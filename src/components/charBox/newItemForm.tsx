@@ -273,7 +273,7 @@ export default function NewItemForm({ onSave, onCancel }: NewItemFormProps) {
                                         <input
                                             type="radio"
                                             checked={ weaponData.damage?.type === type }
-                                            onChange={ (e) => setWeaponData((prev) => ({ ...prev, damage: { ...prev.damage!, type: type as typeof DamageType.Slashing | typeof DamageType.Piercing | typeof DamageType.Bludgeoning } })) }
+                                            onChange={ () => setWeaponData((prev) => ({ ...prev, damage: { ...prev.damage!, type: type as typeof DamageType.Slashing | typeof DamageType.Piercing | typeof DamageType.Bludgeoning } })) }
                                         />
                                         { capitalizeFirstLetter(type) }
                                     </label>

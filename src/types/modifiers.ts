@@ -1,4 +1,3 @@
-import { Feature } from "./feature";
 import { SkillName } from "./skills";
 
 // Different kinds of things that can be modified

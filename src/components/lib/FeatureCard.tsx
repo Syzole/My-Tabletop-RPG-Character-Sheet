@@ -43,6 +43,19 @@ export default function FeatureCard() {
         <strong>Type:</strong> {formatFeatureType(feature.type)}
       </p>
 
+      {feature.damage && (
+        <p className="text-sm text-base-content">
+          <strong>Damage:</strong> {feature.damage.diceCount}d{feature.damage.diceValue}
+          {feature.damage.type ? ` ${feature.damage.type}` : ""}
+        </p>
+      )}
+
+      {feature.selection && feature.selection.size > 0 && (
+        <p className="text-sm text-base-content">
+          <strong>Selection:</strong> {Array.from(feature.selection).join(", ")}
+        </p>
+      )}
+
       <p className="text-sm text-base-content mt-2">{feature.description}</p>
 
       {feature.charges !== undefined && feature.chargesUsed !== undefined && (

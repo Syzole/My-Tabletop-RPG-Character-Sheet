@@ -26,14 +26,14 @@ const ItemCard: React.FC = () => {
     const itemType = getItemType(item!);
 
     // Type guards
-    const isWeapon = (item: Item): item is Weapon => itemType === "weapon";
-    const isArmor = (item: Item): item is Armor => itemType === "armor";
-    const isShield = (item: Item): item is Shield => itemType === "shield";
-    const isConsumable = (item: Item): item is Consumable => itemType === "consumable";
-    const isTool = (item: Item): item is Tool => itemType === "tool";
-    const isContainer = (item: Item): item is Container => itemType === "container";
-    const isWondrous = (item: Item): item is WondrousItem => itemType === "wondrous";
-    const isItem = (item: any): item is Item => !isWeapon(item) && !isArmor(item) && !isShield(item) && !isConsumable(item) && !isTool(item) && !isContainer(item) && !isWondrous(item);
+    const isWeapon = (item: Item): item is Weapon => itemType === "weapon" && "damage" in item;
+    const isArmor = (item: Item): item is Armor => itemType === "armor" && "armorClass" in item;
+    const isShield = (item: Item): item is Shield => itemType === "shield" && "acBonus" in item;
+    const isConsumable = (item: Item): item is Consumable => itemType === "consumable" && "effect" in item && "uses" in item;
+    const isTool = (item: Item): item is Tool => itemType === "tool" && "toolType" in item;
+    const isContainer = (item: Item): item is Container => itemType === "container" && "capacity" in item;
+    const isWondrous = (item: Item): item is WondrousItem => itemType === "wondrous" && "abilities" in item;
+    const isItem = (item: Item): item is Item => itemType === "item" && !isWeapon(item) && !isArmor(item) && !isShield(item) && !isConsumable(item) && !isTool(item) && !isContainer(item) && !isWondrous(item);
 
     if (!item) return (
         <div className="w-64 bg-base-100 p-4 rounded-lg shadow-lg z-10">
@@ -42,7 +42,6 @@ const ItemCard: React.FC = () => {
     );
 
     const renderProperties = () => {
-        const props: Record<string, any> = { ...item.statModifiers, ...(item as any).properties, ...(item.limitedUse || {}) };
         //const filteredKeys = focusItem ? Object.keys(props).filter(key => !keysWeDontWantToDisplay.includes(key)) : [];
         let filteredKeys: string[] = [];
         //if it is a weapon, add the properties to the filteredKeys

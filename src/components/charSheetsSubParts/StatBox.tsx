@@ -1,6 +1,6 @@
 import React from "react";
 
-function StatBox(props: { classes?: string; defaultValue: string | number | readonly string[] | undefined; label: React.ReactNode; readonly hint?: React.ReactNode; name: any }) {
+function StatBox(props: { classes?: string; defaultValue: string | number | readonly string[] | undefined; label: React.ReactNode; readonly hint?: React.ReactNode; name: string }) {
 	let classes = "d-and-d-statbox";
 	if (props.classes) {
 		classes += " " + props.classes;

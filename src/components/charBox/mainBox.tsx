@@ -1,4 +1,3 @@
-import { Character } from "@/types/character";
 import { useState } from "react";
 
 import ActionBox from "./actionBox";

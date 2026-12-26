@@ -11,7 +11,7 @@ A Next.js App Router app that renders a D&D 5e character sheet in the browser. T
 | Path | What it is |
 | --- | --- |
 | `src/app/page.tsx` | The sheet. Loads the mock Rogue into the store if no character is loaded. |
-| `src/app/create/page.tsx` | Character creation form. Calls `createCharacter`, stores the result, redirects to `/`. |
+| `src/app/create/page.tsx` | Character creation form: two-column layout (grouped sections + chip pickers on the left, live character preview and submit actions on the right). The preview calls `createCharacter` with the current form state, so it uses the same rules as the final character. Calls `createCharacter`, stores the result, redirects to `/`. |
 | `src/stores/CharacterStore.ts` | The one character (`character`, `setCharacter`, `updateCharacterField`, `levelUpCharacter`). |
 | `src/stores/FocusStore.ts` | Which item/feature is open in the side panel (`FocusCol`). |
 | `src/types/*` | Plain data shapes. `character.ts` is the root; the rest are parts of it. |
@@ -19,18 +19,24 @@ A Next.js App Router app that renders a D&D 5e character sheet in the browser. T
 | `src/utils/character.ts` | AC, initiative, weapon attack bonus. |
 | `src/utils/spell.ts` | Spell attack bonus, save DC, casting (spends slots), restoring slots. |
 | `src/utils/modifiers.ts` | Sums `Feature.modifiers` for a context (attack roll, save, skill, stat, AC). |
-| `src/utils/feature.ts` | `getAllFeatures` (all sources merged + upgrades deduped) and charge helpers. |
+| `src/utils/feature.ts` | `getAllFeatures` (all sources merged + upgrades deduped + scaling resolved) and charge helpers. |
+| `src/utils/featureScaling.ts` | `resolveFeatureScaling`: applies a feature's level-scaling tiers at read time without mutating it. |
 | `src/utils/featureUnlocks.ts` | Level gating: clone catalog feature onto the character, `isFeatureUnlockedAtLevel`. |
 | `src/utils/featureUpgrades.ts` | `FEATURE_UPGRADES` table: stronger feature removes weaker ones. |
 | `src/utils/species.ts` | Species resolver: merge subspecies, apply creation-time choice picks. |
 | `src/utils/skills.ts`, `savingThrows.ts`, `stats.ts` | Small formulas. |
 | `src/constants/featureSources.ts` | **The feature pipeline.** Source order, collect/update per source, class catalog copy. |
+| `src/constants/classData.ts` | App-side class registry: merges private generated catalogs with app-side class data, applies feature scaling overlays (Rogue Sneak Attack), and exports subclass levels, spell-pick options, draconic ancestors, and starting spellcasting. Import class maps/options from here. |
+| `src/constants/spells.ts` | Generated PHB Sorcerer cantrips and 1st-level spells (from `private-assets/sources/spells`) used for starting spell picks. |
 | `src/constants/featureUpgrades.ts`, `backgrounds.ts`, `character.ts` | Tables and constants. `backgrounds.ts` is the current background data. |
-| `src/classes/rouge.ts` | Starting info (proficiencies, equipment, skills) for Rogue only. |
+| `src/classes/rouge.ts` | Starting info (proficiencies, equipment, skills) for Rogue; features come from the private generated catalog. |
+| `src/classes/sorcerer.ts` | Sorcerer starting info, draconic ancestor damage types, starting spellcasting/slots, and re-exports of the generated PHB feature/subclass catalogs. |
+| `src/classes/generated/sorcerer.*.ts` | App-side generated PHB Sorcerer features and subclasses (Draconic Bloodline, Wild Magic), produced from `private-assets/sources/class/class-sorcerer.json` via the private converters. |
 | `src/components/charSheets/newCharSheet.tsx` | The sheet layout: stats, skills, HP, AC, etc. |
 | `src/components/charBox/*` | Tabs: Actions, Spells, Inventory, Character features. |
 | `src/components/lib/*` | Focus panel cards (`FocusCol`, `ItemCard`, `FeatureCard`). |
-| `src/private-assets/` | Submodule. Species data, generated class/subclass features, class starting info, mocks, converter scripts. Treat generated files as read-only; regenerate with the scripts there. |
+| `src/private-assets/` | Submodule. Species data, generated class/subclass features, class starting info, mocks, converter scripts, and raw `sources/` data (see below). Treat generated files as read-only; regenerate with the scripts there. |
+| `src/private-assets/sources/` | **Where to pull game data from.** Raw 5etools JSON (classes, spells, species, etc.) — the canonical source for new or expanded options. Read-only; never hand-edit. See "Pulling data from `sources`". |
 
 ## How a character flows
 
@@ -51,9 +57,9 @@ A character's effective feature set is assembled from several places on the char
 
 The read path is always:
 
-`getAllFeatures(character)` = `mergeFeaturesFromAllSources` → `dedupeFeatureUpgrades`
+`getAllFeatures(character)` = `mergeFeaturesFromAllSources` → `dedupeFeatureUpgrades` → resolve each feature's `scaling` with `character.level`
 
-then callers apply `getUnlockedFeaturesByLevel(..., character.level)` before using them.
+then callers apply `getUnlockedFeaturesByLevel(..., character.level)` before using them. `Feature.scaling` holds tiers keyed by minimum class level; currently it is read-time only and uses total level (single class), so multiclass must switch it to the granting class's level.
 
 The write path for a mutated feature (spent a charge, picked a selection) is `updateFeatureInSources`, which walks the sources backwards and writes into the first one that owns that feature name.
 
@@ -62,12 +68,22 @@ Two rules that follow from this:
 - **Catalog entries are read-only.** Class/subclass catalogs in `private-assets` are shared module state. Only copies on the character are mutated (`cloneFeatureInstance`).
 - **Adding a new feature source** means adding one entry to `FEATURE_SOURCE_DEFINITIONS` (collect + update) and a field on `Character`. Nothing else in the pipeline needs to change.
 
+## Pulling data from `sources`
+
+`src/private-assets/sources/` holds raw 5etools JSON and is the source of truth for game data. When adding or expanding species, classes, subclasses, spells, equipment, or backgrounds, pull from here instead of hand-authoring rules data or copying from memory.
+
+- **Classes:** `sources/class/class-<name>.json` (PHB/XPHB blocks with hit die, saving throws, skill lists, starting equipment, and feature/subclass references).
+- **Spells:** `sources/spells/spells-phb.json` (definitions) plus `sources/spells/sources.json` (which class learns which spell). Spell definitions do not carry a class list, so filter `sources.json` for `{ name: "<Class>", source: "PHB" }` first; names missing from `spells-phb.json` come from other source files.
+- **Conversion:** prefer the existing converters in `src/private-assets/scripts/` (`convertclass.ts`, `convertSubclass.ts`, ...). `convertSubclass.ts` currently has a stale `@/scripts/fiveEtoolsText` import; copy it to gitignored `src/scripts/` and fix the import to `@/private-assets/scripts/fiveEtoolsText` rather than editing the submodule.
+- **Where output goes:** generated Sorcerer files live app-side in `src/classes/generated/`; generated spells live in `src/constants/spells.ts` (regenerate with gitignored `src/scripts/genSpells.mjs`; it maps schools, time, range, components, durations, saves, attack rolls, damage, ritual, cantrip scaling, and strips 5etools tags). Do not hand-edit generated files or anything under `private-assets`.
+- **Wiring:** new generated data must still be registered in `src/constants/classData.ts` (feature map, subclass map, starting info, subclass level, spell-pick options, etc.) before the UI or `createCharacter` will use it. Scratch scripts under `src/scripts/` are gitignored.
+
 ## Where a change usually goes
 
 - **New rule formula** (attack bonus, save DC, carry weight...): put it in the matching `src/utils` file as a pure function taking `Character`, then call it from the component. Read bonuses through `getModifiers(character, context)` so features can modify them.
 - **New derived stat on the sheet:** helper in `utils`, display in `newCharSheet.tsx`.
 - **New stored field:** add to `types/character.ts`, set a default in `createCharacter.ts`, then edit via `updateCharacterField`.
-- **New class / subclass / species:** regenerate data in `private-assets`, then register it in `CLASS_FEATURE_MAP` / `SUBCLASS_FEATURE_MAP` (`private-assets/data/classes/index.ts`) or the species data. Add starting info in `src/classes/<name>.ts` and `CLASS_STARTING_INFO` if the class should be creatable. `DEFAULT_HIT_DIE` in `createCharacter.ts` must list the class too.
+- **New class / subclass / species:** generated data in `private-assets` goes through `src/constants/classData.ts`; classes not converted there yet live app-side under `src/classes/generated/` (converted from `private-assets/sources/class/class-*.json`) plus a hand-authored `src/classes/<name>.ts` for starting info, equipment, and spellcasting, then get added to `classData.ts` (feature map, subclass map, starting info, subclass level, optional starting spellcasting/spell picks). A class needs an entry there before it appears in the create dropdown. If the class should be creatable, its hit die must be in `DEFAULT_HIT_DIE` / `DEFAULT_HIT_DIE_VALUE` in `createCharacter.ts`. Add class-level scaling metadata to `CLASS_FEATURE_SCALING` in `classData.ts` rather than editing generated files.
 - **New feature modifier:** add the target/context in `types/modifiers.ts`, then add `modifiers: [{ target, value | valueFrom, condition }]` to the feature data.
 
 ## Mapping TODO.md to the code
@@ -84,5 +100,5 @@ Two rules that follow from this:
 - **`page.tsx` only loads the mock when the store is empty.** Keep that guard, or creating a character stops working.
 - **Some helpers read the store directly.** `calculateSpellAttackBonus` / `calculateSpellSaveDC` in `utils/spell.ts` read `useCharacterStore`; most others take `Character` as a parameter. Prefer passing `character` in new code.
 - **`castSpell` and the restore helpers mutate `spellcasting` in place** before saving. Copy before editing if you touch them.
-- **No test runner.** `npm run lint` currently fails (mostly `no-explicit-any`), and `tsc --noEmit` reports errors only from `private-assets/scripts`. Verify rule changes with a throwaway script or the `smoke*.ts` scripts in `private-assets/scripts`.
+- **No test runner.** `npm run lint` currently fails (mostly `no-explicit-any`), and `tsc --noEmit` reports errors only from `private-assets/scripts`. Verify rule changes with a throwaway script or the `smoke*.ts` scripts in `private-assets/scripts` (some are stale; `smokeFeatureUnlocks.ts` passes, `smokeSpecies.ts` currently has broken imports).
 - **`src/private-assets` is a git submodule** with a private remote. Do not move app logic into it; do not edit generated data by hand.

@@ -1,6 +1,6 @@
 import { Character } from "@/types/character";
-import { Item, Weapon } from "@/types/item";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Weapon } from "@/types/item";
+import { useMemo, useState } from "react";
 import { Feature } from "@/types/feature";
 import { calculateAttackBonus } from "@/utils/character";
 import { capitalizeFirstLetter, formatPropertyKey } from "@/utils/text";
@@ -18,15 +18,17 @@ const tabs = [ "All", "Attack", "Action", "Bonus Action", "Reaction", "Other" ];
 
 
 export default function ActionBox({ classname }: { classname?: string }) {
-
     const { character } = useCharacterStore();
-
-    const [ activeTab, setActiveTab ] = useState<string>("All");
-    const [ filteredArray, setFilteredArray ] = useState<Array<[ string, Feature | Weapon | CharacterSpellEntry ]>>([]);
 
     if (!character) {
         return <></>;
     }
+
+    return <ActionBoxContent character={ character } classname={ classname } />;
+}
+
+function ActionBoxContent({ character, classname }: { character: Character; classname?: string }) {
+    const [ activeTab, setActiveTab ] = useState<string>("All");
 
     // Memoize action arrays to avoid recalculating on every render
     //const attackArray = character.equipment?.filter((item) => (item.equipped && isWeapon(item))) || [];
@@ -138,8 +140,7 @@ export default function ActionBox({ classname }: { classname?: string }) {
         return map;
     }, [ spellMap ]);
 
-    // Memoize filterTotalArray function to prevent unnecessary re-renders
-    const filterTotalArray = useCallback((type: string) => {
+    const filteredArray = useMemo(() => {
         const filterMap: Record<string, Array<[ string, Feature | Weapon | CharacterSpellEntry ]>> = {
             "All": [
                 ...Array.from(weaponMap.entries()),
@@ -168,13 +169,8 @@ export default function ActionBox({ classname }: { classname?: string }) {
                 ...Array.from(otherSpellMap.entries())
             ],
         };
-        setFilteredArray(filterMap[ type ] || []);
-    }, [ weaponMap, actionMap, bonusActionMap, reactionMap, otherMap, spellMap, actionSpellMap, bonusActionSpellMap, reactionSpellMap, otherSpellMap ]);
-
-    // Memoize filtered array to only recalculate when activeTab or relevant maps change
-    useEffect(() => {
-        filterTotalArray(activeTab);
-    }, [ activeTab, actionMap, bonusActionMap, reactionMap, otherMap, weaponMap, filterTotalArray ]);
+        return filterMap[ activeTab ] || [];
+    }, [ activeTab, weaponMap, actionMap, bonusActionMap, reactionMap, otherMap, spellMap, actionSpellMap, bonusActionSpellMap, reactionSpellMap, otherSpellMap ]);
 
 
     //console.log("Attack Array:", attackArray);
@@ -219,15 +215,15 @@ export default function ActionBox({ classname }: { classname?: string }) {
     );
 }
 
-function isWeapon(item: any): item is Weapon {
-    return item && typeof item === "object" && "damage" in item && "weaponType" in item;
+function isWeapon(item: unknown): item is Weapon {
+    return typeof item === "object" && item !== null && "damage" in item && "weaponType" in item;
 }
 
-function isFeature(item: any): item is Feature {
+function isFeature(item: unknown): item is Feature {
     return typeof item === "object" && item !== null && "type" in item && !("weaponType" in item);
 }
 
-function isSpellEntry(item: any): item is CharacterSpellEntry {
+function isSpellEntry(item: unknown): item is CharacterSpellEntry {
     return typeof item === "object" && item !== null && "spell" in item && "ability" in item;
 }
 
@@ -284,9 +280,9 @@ function formatSpellEffect(spell: Spell): string {
 
 
 function ActionTableRow({ name, target, character }: { name: string; target: Weapon | Feature | CharacterSpellEntry; character: Character }) {
-    if (!target) return null;
+    const { setFocusItem } = useFocusStore();
 
-    const { focusItem, setFocusItem } = useFocusStore();
+    if (!target) return null;
 
     // Use type narrowing
     if (isWeapon(target)) {

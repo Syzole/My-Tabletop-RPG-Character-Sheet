@@ -1,12 +1,12 @@
-import React, { ReactNode } from "react";
+import React from "react";
 
 function StatBox2(props: {
 	classes?: string;
 	defaultValue: string | number | readonly string[] | undefined;
 	//onChange: (arg0: any, arg1: string) => void;
 	readonly hint?: React.ReactNode;
-	name: any;
-	labelTop?: {} | null | undefined;
+	name: string;
+	labelTop?: React.ReactNode;
 	label?: React.ReactNode;
 }) {
 	let classes = "d-and-d-statbox type2";
@@ -26,7 +26,7 @@ function StatBox2(props: {
 				</div>
 				{ props.labelTop != null ? (
 					<div>
-						<label className="label-top">{ props.labelTop as ReactNode }</label>
+						<label className="label-top">{ props.labelTop }</label>
 					</div>
 				) : null }
 				{ props.label != null ? (

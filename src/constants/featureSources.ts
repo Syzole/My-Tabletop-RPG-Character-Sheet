@@ -4,7 +4,7 @@ import type { Item } from "@/types/item";
 import {
   CLASS_FEATURE_MAP,
   SUBCLASS_FEATURE_MAP,
-} from "@/private-assets/data/classes";
+} from "@/constants/classData";
 import {
   grantUnlockedFeatures,
   isFeatureUnlockedAtLevel,

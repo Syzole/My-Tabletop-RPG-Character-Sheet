@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { Item, ItemType, getItemType } from "@/types/item";
+import { Item, ItemType, Armor } from "@/types/item";
 import useCharacterStore from "@/stores/CharacterStore";
 import NewItemForm from "@/components/charBox/newItemForm";
 import useFocusStore from "@/stores/FocusStore";
-import { calculateAC } from "@/utils/character";
+
+function isArmorItem(item: Item): item is Armor {
+    return "armorClass" in item && "type" in item && item.type !== "shield";
+}
 
 export default function InventoryBox() {
     const { character, updateCharacterField } = useCharacterStore();
@@ -49,7 +52,7 @@ export default function InventoryBox() {
                     { Object.entries(character?.equipment ?? {}).map(([ itemKey, item ]) => {
                         const typedItem = {
                             ...item,
-                            itemType: (item as any).itemType || "miscellaneous"
+                            itemType: (item as Item & { itemType?: string }).itemType || "miscellaneous"
                         } as ItemType;
 
                         return (
@@ -61,9 +64,7 @@ export default function InventoryBox() {
                                             className="checkbox"
                                             checked={ !!item.equipped }
                                             onChange={ () => {
-                                                const isArmor = (item as any).armorClass !== undefined && (item as any).type !== "shield";
-
-                                                if (isArmor) {
+                                                if (isArmorItem(item)) {
                                                     if (!item.equipped) {
                                                         // Equipping this armor - unequip all other armors first
                                                         const updatedEquipment = { ...character.equipment };
@@ -71,7 +72,7 @@ export default function InventoryBox() {
                                                         // Unequip all other armors in equipment
                                                         Object.keys(updatedEquipment).forEach(key => {
                                                             const eqItem = updatedEquipment[ key ];
-                                                            if ((eqItem as any).armorClass !== undefined && (eqItem as any).type !== "shield" && eqItem.equipped) {
+                                                            if (isArmorItem(eqItem) && eqItem.equipped) {
                                                                 updatedEquipment[ key ] = { ...eqItem, equipped: false };
                                                             }
                                                         });
@@ -147,7 +148,8 @@ export default function InventoryBox() {
                                         aria-label="Remove item"
                                         onClick={ () => {
                                             if (confirm(`Are you sure you want to delete ${itemKey}?`)) {
-                                                const { [ itemKey ]: _, ...remainingEquipment } = character.equipment;
+                                                const remainingEquipment = { ...character.equipment };
+                                                delete remainingEquipment[ itemKey ];
                                                 updateCharacterField("equipment", remainingEquipment);
                                             }
                                         } }

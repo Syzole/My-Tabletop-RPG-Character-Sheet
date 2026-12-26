@@ -6,6 +6,7 @@ import {
   updateFeatureInSources,
 } from "@/constants/featureSources";
 import { dedupeFeatureUpgrades } from "@/utils/featureUpgrades";
+import { resolveFeatureScaling } from "@/utils/featureScaling";
 
 function saveFeature(feature: Feature) {
   const { character, setCharacter } = useCharacterStore.getState();
@@ -47,5 +48,12 @@ export function recharge(feature: Feature) {
 
 //just is wrapper for dedupe and merge
 export function getAllFeatures(character: Character): Record<string, Feature> {
-  return dedupeFeatureUpgrades(mergeFeaturesFromAllSources(character));
+  const features = dedupeFeatureUpgrades(mergeFeaturesFromAllSources(character));
+  // Single-class only for now; multiclass should scale class features by their class level.
+  return Object.fromEntries(
+    Object.entries(features).map(([key, feature]) => [
+      key,
+      resolveFeatureScaling(feature, character.level),
+    ]),
+  );
 }

@@ -1,5 +1,5 @@
 import { Character } from "@/types/character";
-import { Skills, SkillName, skillStatMap } from "@/types/skills";
+import { SkillName, skillStatMap } from "@/types/skills";
 
 export function calculateSkillModifier(character: Character, skill: SkillName): number {
 	const baseStat = skillStatMap[skill];

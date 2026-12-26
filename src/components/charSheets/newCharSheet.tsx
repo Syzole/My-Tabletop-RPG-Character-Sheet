@@ -30,7 +30,7 @@ type DnDCharacterStatsSheetProps = {
 
 export default function DnDCharacterStatsSheet({ characterProp }: DnDCharacterStatsSheetProps) {
     const { character, setCharacter, updateCharacterField } = useCharacterStore();
-    const { focusItem, setFocusItem } = useFocusStore();
+    const { focusItem } = useFocusStore();
 
     // Sync prop → store on mount or when prop changes (e.g. demo data from parent)
     useEffect(() => {
@@ -38,7 +38,7 @@ export default function DnDCharacterStatsSheet({ characterProp }: DnDCharacterSt
     }, [ characterProp, setCharacter ]);
 
     // Update helper
-    const updateCharacter = (name: keyof Character, defaultValue: any) => {
+    const updateCharacter = <K extends keyof Character>(name: K, defaultValue: Character[ K ]) => {
         console.log("Updating character field:", name, "with value:", defaultValue);
         updateCharacterField(name, defaultValue);
     };
@@ -247,7 +247,7 @@ export default function DnDCharacterStatsSheet({ characterProp }: DnDCharacterSt
                                 </div>
                                 <div className="d-and-d-box">
                                     <div style={ { textAlign: "left" } }>
-                                        { Object.entries(skillStatMap).map(([ skill, stat ]) => (
+                                        { Object.entries(skillStatMap).map(([ skill ]) => (
                                             <Skill
                                                 key={ skill } // Ensure a unique key prop for each Skill component
                                                 label={ camelCaseToTitleCase(skill) } // Display name of the skill

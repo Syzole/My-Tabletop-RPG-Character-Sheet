@@ -104,13 +104,13 @@ export default function FocusCol() {
     if (!focusItem) return null;
 
     // find out if focusItem is an Item or Feature
-    const isFeature = (item: any): item is Feature => {
-        return item && typeof item === "object" &&
+    const isFeature = (item: unknown): item is Feature => {
+        return !!item && typeof item === "object" &&
             "type" in item &&
-            [ "Passive", "Action", "Bonus Action", "Reaction", "Other" ].includes(item.type);
+            [ "Passive", "Action", "Bonus Action", "Reaction", "Other" ].includes(String(item.type));
     };
 
-    const isItem = (item: any): item is Item => {
+    const isItem = (item: unknown): item is Item => {
         return !isFeature(item);
     };
 

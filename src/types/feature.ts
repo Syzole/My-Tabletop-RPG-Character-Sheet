@@ -22,6 +22,9 @@ export interface Feature {
 		type?: DamageType;
 	};
 
+	/** Level-scaled values that replace base damage/charges when resolved. */
+	scaling?: FeatureScaling;
+
 	range?: string; // e.g., "30 ft", "Self", "Touch"
 
 	charges?: number; // Number of uses per long rest, if applicable
@@ -32,8 +35,18 @@ export interface Feature {
 	modifiers?: ModifierSpec[];
 
 	selection?: Set<string>; // e.g., expertise at level 1: "Athletics", "Acrobatics"
-	metadata?: Record<string, any>; // Additional data as needed
+	metadata?: Record<string, unknown>; // Additional data as needed
 	entries?: Array<string | object>; // either a string or an object
+}
+
+export interface FeatureScalingLevel {
+	damage?: NonNullable<Feature["damage"]>;
+	charges?: number;
+}
+
+export interface FeatureScaling {
+	/** Minimum class level -> values applied from that level onward. */
+	levels: Record<number, FeatureScalingLevel>;
 }
 
 export const featureType = {

@@ -222,7 +222,7 @@ export function getItemType(item: Item): string {
 	if ("uses" in item && "effect" in item) return "consumable";
 	if ("toolType" in item) return "tool";
 	if ("capacity" in item) return "container";
-	if ("abilities" in item && (item as any).abilities) return "wondrous";
+	if ("abilities" in item && item.abilities) return "wondrous";
 	return "item";
 }
 
