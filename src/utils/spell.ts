@@ -1,135 +1,206 @@
-import useCharacterStore from "@/stores/CharacterStore";
+import { Character } from "@/types/character";
 import { SpellLevel } from "@/types/spell";
-import { CharacterSpellcasting } from "@/types/spellcasting";
+import {
+	CharacterSpellEntry,
+	CharacterSpellcasting,
+	LeveledSpellSlotPool,
+} from "@/types/spellcasting";
+import { calculateProficiencyBonus } from "./proficiency";
 import { getModifier } from "./stats";
 
-function saveSpellcasting(spellcasting: CharacterSpellcasting) {
-	const { updateCharacterField } = useCharacterStore.getState();
-	updateCharacterField("spellcasting", spellcasting);
+export type CastMethod = "slots" | "pact" | "free";
+
+function withSpellcasting(character: Character, spellcasting: CharacterSpellcasting): Character {
+	return { ...character, spellcasting };
+}
+
+function allowsSlotCasting(entry: CharacterSpellEntry): boolean {
+	return !entry.freeCasts || entry.freeCasts.canUseSlotsAfterFreeCasts === true;
 }
 
 /**
- * Cast a spell with spell slots
- * @param spellcasting - The spellcasting of the character
- * @param spellName - The name of the spell to cast
- * @param castLevel - The level of the spell to cast
- * @returns True if the spell was cast successfully, false otherwise
+ * Cast a spell without mutating the character.
+ * Returns the updated character, or null when the cast is not valid.
  */
-export function castSpell(spellcasting: CharacterSpellcasting, method: "slots" | "pact", spellName: string, castLevel: number): boolean {
-	const spellEntry = spellcasting.spells[spellName];
-
-	if (!spellEntry) {
-		console.error(`Spell ${spellName} not found`);
-		return false;
+export function castSpell(
+	character: Character,
+	method: CastMethod,
+	spellName: string,
+	castLevel: number,
+): Character | null {
+	const spellcasting = character.spellcasting;
+	if (!spellcasting) {
+		console.error("Character has no spellcasting");
+		return null;
 	}
 
-	//auto true if spell is a cantrip
+	const spellEntry = spellcasting.spells[spellName];
+	if (!spellEntry) {
+		console.error(`Spell ${spellName} not found`);
+		return null;
+	}
+
+	// Cantrips do not consume resources.
 	if (spellEntry.spell.level === SpellLevel.Cantrip) {
-		return true;
+		return character;
+	}
+
+	if (!Number.isInteger(castLevel) || castLevel < spellEntry.spell.level) {
+		console.error(`Spell ${spellName} cannot be cast at level ${castLevel}`);
+		return null;
+	}
+
+	if (method === "free") {
+		const freeCasts = spellEntry.freeCasts;
+		if (!freeCasts || freeCasts.used >= freeCasts.max) {
+			console.error(`Spell ${spellName} has no free casts left`);
+			return null;
+		}
+		return withSpellcasting(character, {
+			...spellcasting,
+			spells: {
+				...spellcasting.spells,
+				[spellName]: {
+					...spellEntry,
+					freeCasts: { ...freeCasts, used: freeCasts.used + 1 },
+				},
+			},
+		});
+	}
+
+	if (!allowsSlotCasting(spellEntry)) {
+		console.error(`Spell ${spellName} cannot be cast with spell slots`);
+		return null;
 	}
 
 	if (method === "pact") {
 		const pactSlots = spellcasting.pactSlots;
 		if (!pactSlots) {
 			console.error(`Spell ${spellName} has no pact slots`);
-			return false;
+			return null;
 		}
-		if (castLevel > pactSlots.slotLevel) {
-			console.error(`Spell ${spellName} cannot be cast at pact level ${pactSlots.slotLevel}`);
-			return false;
+		if (castLevel !== pactSlots.slotLevel) {
+			console.error(`Spell ${spellName} must use pact slot level ${pactSlots.slotLevel}`);
+			return null;
 		}
 		if (pactSlots.used >= pactSlots.max) {
 			console.error(`Spell ${spellName} has no pact slots left`);
-			return false;
+			return null;
 		}
-		pactSlots.used++;
-	} else {
-		// now check the char has a standard spell slot for the spell
-		const spellSlot = spellcasting.leveledSlots?.[castLevel];
-
-		//check if the spell slot is available
-		if (!spellSlot || spellSlot.used >= spellSlot.max) {
-			console.error(`Spell ${spellName} has no spell slots left`);
-			return false;
-		}
-
-		//now we must CONSUME
-		spellSlot.used++;
+		return withSpellcasting(character, {
+			...spellcasting,
+			pactSlots: { ...pactSlots, used: pactSlots.used + 1 },
+		});
 	}
 
-	//and do the update update
-	saveSpellcasting(spellcasting);
-
-	return true;
+	const spellSlot = spellcasting.leveledSlots?.[castLevel];
+	if (!spellSlot || spellSlot.used >= spellSlot.max) {
+		console.error(`Spell ${spellName} has no spell slots left at level ${castLevel}`);
+		return null;
+	}
+	return withSpellcasting(character, {
+		...spellcasting,
+		leveledSlots: {
+			...spellcasting.leveledSlots,
+			[castLevel]: { ...spellSlot, used: spellSlot.used + 1 },
+		},
+	});
 }
 
-/**
- * Restore one leveled spell slot at the given slot level (e.g. short rest recovery UI).
- */
-export function restoreLeveledSpellSlot(spellcasting: CharacterSpellcasting, slotLevel: number): boolean {
-	const spellSlot = spellcasting.leveledSlots?.[slotLevel];
-	if (!spellSlot || spellSlot.used <= 0) {
-		return false;
-	}
-	spellSlot.used--;
-	saveSpellcasting(spellcasting);
-	return true;
-}
-
-export function restorePactSpellSlot(spellcasting: CharacterSpellcasting): boolean {
-	const pactSlots = spellcasting.pactSlots;
-	if (!pactSlots || pactSlots.used <= 0) {
-		return false;
-	}
-	pactSlots.used--;
-	saveSpellcasting(spellcasting);
-	return true;
-}
-
-export function calculateSpellAttackBonus(spellName: string) {
-	const { character } = useCharacterStore.getState();
-
-	if (!character) {
-		return 0;
-	}
-
+/** Restore one leveled spell slot at the given slot level without mutating the character. */
+export function restoreLeveledSpellSlot(character: Character, slotLevel: number): Character | null {
 	const spellcasting = character.spellcasting;
+	const spellSlot = spellcasting?.leveledSlots?.[slotLevel];
+	if (!spellcasting || !spellSlot || spellSlot.used <= 0) {
+		return null;
+	}
+	return withSpellcasting(character, {
+		...spellcasting,
+		leveledSlots: {
+			...spellcasting.leveledSlots,
+			[slotLevel]: { ...spellSlot, used: spellSlot.used - 1 },
+		},
+	});
+}
 
-	if (!spellcasting) {
-		return 0;
+export function restorePactSpellSlot(character: Character): Character | null {
+	const spellcasting = character.spellcasting;
+	const pactSlots = spellcasting?.pactSlots;
+	if (!spellcasting || !pactSlots || pactSlots.used <= 0) {
+		return null;
+	}
+	return withSpellcasting(character, {
+		...spellcasting,
+		pactSlots: { ...pactSlots, used: pactSlots.used - 1 },
+	});
+}
+
+type FreeCastReset = NonNullable<CharacterSpellEntry["freeCasts"]>["reset"];
+
+function resetSpellcasting(
+	character: Character,
+	shouldResetFreeCasts: (reset: FreeCastReset) => boolean,
+	resetLeveledSlots: boolean,
+): Character {
+	const spellcasting = character.spellcasting;
+	if (!spellcasting) return character;
+
+	const spells: Record<string, CharacterSpellEntry> = {};
+	for (const [ key, entry ] of Object.entries(spellcasting.spells)) {
+		spells[ key ] =
+			entry.freeCasts && shouldResetFreeCasts(entry.freeCasts.reset)
+				? { ...entry, freeCasts: { ...entry.freeCasts, used: 0 } }
+				: entry;
 	}
 
-	//its pretty simlpe
+	const leveledSlots: LeveledSpellSlotPool | undefined =
+		resetLeveledSlots && spellcasting.leveledSlots
+			? Object.fromEntries(
+				Object.entries(spellcasting.leveledSlots).map(([ level, pool ]) => [
+					Number(level),
+					{ ...pool, used: 0 },
+				]),
+			)
+			: spellcasting.leveledSlots;
 
-	//step 1 is get the spell
-	const spellEntry = spellcasting.spells[spellName];
+	const pactSlots = spellcasting.pactSlots
+		? { ...spellcasting.pactSlots, used: 0 }
+		: undefined;
 
+	return withSpellcasting(character, {
+		...spellcasting,
+		spells,
+		leveledSlots,
+		pactSlots,
+	});
+}
+
+/** Short rest: refresh pact slots and short-rest free casts. */
+export function takeShortRest(character: Character): Character {
+	return resetSpellcasting(character, (reset) => reset === "shortRest", false);
+}
+
+/** Long rest: refresh all slots and free casts except "other" resets. */
+export function takeLongRest(character: Character): Character {
+	return resetSpellcasting(character, (reset) => reset !== "other", true);
+}
+
+export function calculateSpellAttackBonus(character: Character, spellName: string): number {
+	const spellEntry = character.spellcasting?.spells[spellName];
 	if (!spellEntry) {
 		console.error(`Spell ${spellName} not found`);
 		return 0;
 	}
 
-	//if spell does exist just return the spellcasting ability mod and proficiency bonus
-	const mod = getModifier(character.baseStats[spellEntry.ability]) + character.proficiencyBonus;
-
-	return mod;
+	return getModifier(character.baseStats[spellEntry.ability]) + calculateProficiencyBonus(character.level);
 }
 
-export function calculateSpellSaveDC(spellName: string) {
-	const { character } = useCharacterStore.getState();
-
-	if (!character) {
-		return 0;
-	}
-	const spellcasting = character.spellcasting;
-	const spellEntry = spellcasting?.spells[spellName];
-
+export function calculateSpellSaveDC(character: Character, spellName: string): number {
+	const spellEntry = character.spellcasting?.spells[spellName];
 	if (!spellEntry) {
 		console.error(`Spell ${spellName} not found`);
 		return 0;
 	}
 
-	//the calc for dc save is 8 + prof bonus + mod of the save ability
-	const mod = getModifier(character.baseStats[spellEntry.ability]);
-	return 8 + character.proficiencyBonus + mod;
+	return 8 + calculateProficiencyBonus(character.level) + getModifier(character.baseStats[spellEntry.ability]);
 }

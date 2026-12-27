@@ -19,21 +19,23 @@ type Updater = (character: Character, feature: Feature) => Character | null;
  * Used when copying features onto the character at create / level-up.
  */
 export function getCatalogFeaturesForCharacter(
-  character: Pick<Character, "class" | "subclass">,
+  character: Pick<Character, "classes">,
 ): Record<string, Feature> {
   const out: Record<string, Feature> = {};
-  const classCatalog = CLASS_FEATURE_MAP[character.class];
-  if (classCatalog) {
-    for (const [name, feature] of Object.entries(classCatalog)) {
-      out[name] = feature;
-    }
-  }
-  const sub = character.subclass?.trim();
-  if (sub) {
-    const subclassCatalog = SUBCLASS_FEATURE_MAP[character.class]?.[sub];
-    if (subclassCatalog) {
-      for (const [name, feature] of Object.entries(subclassCatalog)) {
+  for (const entry of character.classes) {
+    const classCatalog = CLASS_FEATURE_MAP[entry.class];
+    if (classCatalog) {
+      for (const [name, feature] of Object.entries(classCatalog)) {
         out[name] = feature;
+      }
+    }
+    const sub = entry.subclass?.trim();
+    if (sub) {
+      const subclassCatalog = SUBCLASS_FEATURE_MAP[entry.class]?.[sub];
+      if (subclassCatalog) {
+        for (const [name, feature] of Object.entries(subclassCatalog)) {
+          out[name] = feature;
+        }
       }
     }
   }
@@ -43,16 +45,24 @@ export function getCatalogFeaturesForCharacter(
 /**
  * Clones unlocked class/subclass catalog features into an owned map.
  * Existing owned entries are preserved (charges, selections, etc.).
+ * Each class entry unlocks against its own class level.
  */
 export function copyUnlockedClassFeatures(
-  character: Pick<Character, "class" | "subclass" | "level">,
+  character: Pick<Character, "classes">,
   current: Record<string, Feature> = {},
 ): { features: Record<string, Feature>; newlyUnlocked: string[] } {
-  return grantUnlockedFeatures(
-    current,
-    getCatalogFeaturesForCharacter(character),
-    character.level,
-  );
+  let features = current;
+  const newlyUnlocked: string[] = [];
+  for (const entry of character.classes) {
+    const result = grantUnlockedFeatures(
+      features,
+      getCatalogFeaturesForCharacter({ classes: [entry] }),
+      entry.level,
+    );
+    features = result.features;
+    newlyUnlocked.push(...result.newlyUnlocked);
+  }
+  return { features, newlyUnlocked };
 }
 
 /** Race features that become available when going from `fromLevel` → `toLevel`. */

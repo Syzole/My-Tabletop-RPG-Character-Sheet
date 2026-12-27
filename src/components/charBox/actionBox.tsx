@@ -261,13 +261,13 @@ function formatSaveAbility(saveAbility: statName): string {
     return saveAbilities[ saveAbility ];
 }
 
-function formatSpellHitOrDC(spellName: string, spell: Spell): string {
+function formatSpellHitOrDC(character: Character, spellName: string, spell: Spell): string {
     if (spell.isAttackRoll === "ranged" || spell.isAttackRoll === "melee") {
-        const bonus = calculateSpellAttackBonus(spellName);
+        const bonus = calculateSpellAttackBonus(character, spellName);
         return bonus > 0 ? `+${bonus}` : bonus.toString();
     }
     if (spell.saveAbility) {
-        return `${formatSaveAbility(spell.saveAbility)} ${calculateSpellSaveDC(spellName)}`;
+        return `${formatSaveAbility(spell.saveAbility)} ${calculateSpellSaveDC(character, spellName)}`;
     }
     return "—";
 }
@@ -335,7 +335,7 @@ function ActionTableRow({ name, target, character }: { name: string; target: Wea
             <tr>
                 <td className="w-2/6">{ target.spell.name || name }</td>
                 <td className="w-1/6">{ formatSpellRange(target.spell) }</td>
-                <td className="w-1/6">{ formatSpellHitOrDC(name, target.spell) }</td>
+                <td className="w-1/6">{ formatSpellHitOrDC(character, name, target.spell) }</td>
                 <td className="w-1/6">{ formatSpellEffect(target.spell) }</td>
                 <td className="w-1/6">{ target.spell.components.verbal ? "V" : "" } { target.spell.components.somatic ? "S" : "" } { target.spell.components.material ? "M" : "" }</td>
             </tr>

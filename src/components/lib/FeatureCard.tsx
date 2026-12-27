@@ -6,6 +6,7 @@ import useCharacterStore from "@/stores/CharacterStore";
 import { consumeCharge, incrementCharge, recharge } from "@/utils/feature";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
+import { camelCaseToTitleCase } from "@/utils/skills";
 
 export default function FeatureCard() {
   const { focusKey } = useFocusStore();
@@ -52,7 +53,8 @@ export default function FeatureCard() {
 
       {feature.selection && feature.selection.size > 0 && (
         <p className="text-sm text-base-content">
-          <strong>Selection:</strong> {Array.from(feature.selection).join(", ")}
+          <strong>Selection:</strong>{" "}
+          {Array.from(feature.selection).map(camelCaseToTitleCase).join(", ")}
         </p>
       )}
 

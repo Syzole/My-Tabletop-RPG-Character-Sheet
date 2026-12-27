@@ -25,6 +25,7 @@ import type { SkillName } from "@/types/skills";
 import type { Spell } from "@/types/spell";
 import { defaultStats } from "@/types/stats";
 import { calculateAC } from "@/utils/character";
+import { calculateProficiencyBonus } from "@/utils/proficiency";
 import {
 	createCharacter,
 	type CreateCharacterInput,
@@ -245,8 +246,13 @@ function CharacterPreview({ character }: { character: Character | null }) {
 				<div className="min-w-0">
 					<p className="truncate text-lg font-semibold leading-tight">{character.name}</p>
 					<p className="text-sm leading-snug opacity-70">
-						{character.race.name} · {character.class}
-						{character.subclass ? ` (${character.subclass})` : ""} · Level {character.level}
+						{character.race.name} ·{" "}
+						{character.classes
+							.map((entry) =>
+								entry.subclass ? `${entry.class} (${entry.subclass})` : entry.class,
+							)
+							.join(" / ")}{" "}
+						· Level {character.level}
 					</p>
 					{character.playerName && (
 						<p className="truncate text-xs opacity-55">Played by {character.playerName}</p>
@@ -255,7 +261,7 @@ function CharacterPreview({ character }: { character: Character | null }) {
 			</div>
 
 			<p className="mt-2 text-xs opacity-60">
-				{character.background} · {character.alignment}
+				{character.background.name} · {character.alignment}
 			</p>
 
 			<dl className="mt-4 grid grid-cols-4 gap-2">
@@ -263,7 +269,7 @@ function CharacterPreview({ character }: { character: Character | null }) {
 					["HP", String(character.hitPoints.max)],
 					["AC", String(calculateAC(character))],
 					["Speed", `${character.speed.walk} ft`],
-					["Prof", formatModifier(character.proficiencyBonus)],
+					["Prof", formatModifier(calculateProficiencyBonus(character.level))],
 				].map(([label, value]) => (
 					<div
 						key={label}

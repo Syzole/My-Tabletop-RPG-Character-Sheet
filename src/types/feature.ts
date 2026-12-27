@@ -28,7 +28,7 @@ export interface Feature {
 	range?: string; // e.g., "30 ft", "Self", "Touch"
 
 	charges?: number; // Number of uses per long rest, if applicable
-	chargesFrom?: keyof Character; // The character property to get the charges from such as proficiencyBonus
+	chargesFrom?: keyof Character; // The character property to get the charges from
 
 	chargesUsed?: number;
 

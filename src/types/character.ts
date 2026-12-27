@@ -1,3 +1,5 @@
+import { Background } from "@/types/background";
+import { CharacterClass } from "@/types/class";
 import { Feature } from "@/types/feature";
 import * as Items from "@/types/item";
 import { Proficiencies } from "@/types/proficiencies";
@@ -12,17 +14,14 @@ export interface Character {
   name: string;
   playerName: string;
   race: Species;
-  background: string; //TODO: make Background type
+  background: Background;
   alignment: string;
-  class: string; // TODO: make Class type array
-  /** Roguish Archetype, Sacred Oath, etc. Must match keys in SUBCLASS_FEATURE_MAP[class]. */
-  subclass?: string;
+  classes: CharacterClass[];
   level: number;
   experiencePoints?: number;
 
   baseStats: Stats;
 
-  proficiencyBonus: number; //TODO: Move to a live calculation based on level
   inspiration: boolean;
   savingThrows: SavingThrows;
   skills: Skills;

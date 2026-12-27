@@ -6,6 +6,7 @@ import { SkillName, skillStatMap } from "@/types/skills";
 import { calculateAC, calculateInitiative } from "@/utils/character";
 import { calculateSavingThrow } from "@/utils/savingThrows";
 import { calculateSkillModifier, camelCaseToTitleCase } from "@/utils/skills";
+import { calculateProficiencyBonus } from "@/utils/proficiency";
 
 // Importing sub-components for the D&D character sheet
 import { capitalizeFirstLetter } from "@/utils/text";
@@ -77,7 +78,15 @@ export default function DnDCharacterStatsSheet({ characterProp }: DnDCharacterSt
                                 <input
                                     type="text"
                                     defaultValue={
-                                        character.class ? character.class : " " + character.level
+                                        character.classes.length
+                                            ? character.classes
+                                                  .map((entry) =>
+                                                      entry.subclass
+                                                          ? `${entry.class} (${entry.subclass})`
+                                                          : entry.class,
+                                                  )
+                                                  .join(" / ")
+                                            : " " + character.level
                                     }
                                 />
                                 <label>Class & Level</label>
@@ -85,9 +94,7 @@ export default function DnDCharacterStatsSheet({ characterProp }: DnDCharacterSt
                             <div className="col-md-3 col-6 pl-0 pr-0">
                                 <input
                                     type="text"
-                                    defaultValue={
-                                        character.background ? character.background : ""
-                                    }
+                                    defaultValue={ character.background?.name ?? "" }
                                 />
                                 <label>Background</label>
                             </div>
@@ -191,7 +198,7 @@ export default function DnDCharacterStatsSheet({ characterProp }: DnDCharacterSt
                                     classes="rounded"
                                     label="Proficiency Bonus"
                                     name="proficiencyBonus"
-                                    defaultValue={ character.proficiencyBonus }
+                                    defaultValue={ calculateProficiencyBonus(character.level) }
                                 />
                                 <div className="d-and-d-box">
                                     <div style={ { textAlign: "left" } }>

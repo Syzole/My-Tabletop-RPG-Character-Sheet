@@ -25,12 +25,15 @@ const useCharacterStore = create<CharacterStore>((set, get) => ({
     const c = get().character;
     if (!c) return [];
     const nextLevel = c.level + 1;
+    const classes = c.classes.map((entry, index) =>
+      index === 0 ? { ...entry, level: entry.level + 1 } : entry,
+    );
     const { features, newlyUnlocked: classUnlocked } = copyUnlockedClassFeatures(
-      { ...c, level: nextLevel },
+      { classes },
       c.features ?? {},
     );
     const raceUnlocked = newlyUnlockedRaceFeatures(c, c.level, nextLevel);
-    set({ character: { ...c, level: nextLevel, features } });
+    set({ character: { ...c, level: nextLevel, classes, features } });
     return [...classUnlocked, ...raceUnlocked];
   },
 }));

@@ -40,6 +40,12 @@ export interface ClassingStartingInfo {
   startingGold: string;
 }
 
+export interface CharacterClass {
+  class: string;
+  subclass?: string;
+  level: number;
+}
+
 export interface Class {
   name: string;
   hitDice: number;

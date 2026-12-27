@@ -9,6 +9,7 @@ import { Weapon } from "@/types/item";
 import { WeaponProperties } from "@/types/weapon";
 import { getModifier } from "@/utils/stats";
 import { getModifiers } from "./modifiers";
+import { calculateProficiencyBonus } from "./proficiency";
 
 //TODO: add something to check if they are like a tortle or something that mods ac
 export function calculateAC(character: Character): number {
@@ -55,7 +56,7 @@ export function calculateAttackBonus(
 
   let bonus = 0;
   if (weaponProfs.has(weapon.weaponType as WeaponProficiency)) {
-    bonus += character.proficiencyBonus;
+    bonus += calculateProficiencyBonus(character.level);
   }
 
   if (weapon.attackType === "melee") {

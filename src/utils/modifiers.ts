@@ -3,6 +3,7 @@ import { ModifierContext, ModifierSpec } from "@/types/modifiers";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
 import { getModifier } from "@/utils/stats";
+import { calculateProficiencyBonus } from "@/utils/proficiency";
 
 export function getModifiers(character: Character, context: ModifierContext): number | null {
 	const features = getUnlockedFeaturesByLevel(getAllFeatures(character), character.level);
@@ -74,13 +75,14 @@ function resolveModifierValue(character: Character, mod: ModifierSpec): number |
  * Examples:
  * - "baseStats.con" -> character.baseStats.con
  * - "hitPoints.max" -> character.hitPoints.max
- * - "proficiencyBonus" -> character.proficiencyBonus
+ * - "proficiencyBonus" -> derived from character.level
  *
  * @param character - The character object to resolve from
  * @param path - Dot-notation path (e.g., "baseStats.con")
  * @returns The resolved value, or null if the path doesn't exist or isn't a number
  */
 export function resolveValueFrom(character: Character, path: string): number | null {
+	if (path === "proficiencyBonus") return calculateProficiencyBonus(character.level);
 	const parts = path.split(".");
 	let value: unknown = character;
 

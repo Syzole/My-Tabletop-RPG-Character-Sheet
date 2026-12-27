@@ -1,15 +1,17 @@
 import { Character } from "@/types/character";
 import { SkillName, skillStatMap } from "@/types/skills";
+import { calculateProficiencyBonus } from "./proficiency";
 
 export function calculateSkillModifier(character: Character, skill: SkillName): number {
 	const baseStat = skillStatMap[skill];
 	const modifier = Math.floor((character.baseStats[baseStat] - 10) / 2);
 	const proficiency = character.skills[skill].proficient;
+	const profBonus = calculateProficiencyBonus(character.level);
 
 	let bonus = 0;
-	if (proficiency === "proficient") bonus = character.proficiencyBonus;
-	else if (proficiency === "expertise") bonus = character.proficiencyBonus * 2;
-	else if (proficiency === "halfProficient") bonus = Math.floor(character.proficiencyBonus / 2);
+	if (proficiency === "proficient") bonus = profBonus;
+	else if (proficiency === "expertise") bonus = profBonus * 2;
+	else if (proficiency === "halfProficient") bonus = Math.floor(profBonus / 2);
 
 	return modifier + bonus;
 }

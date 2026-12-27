@@ -47,19 +47,26 @@ export interface castingTime {
 	amount?: number; // for minute and hour types
 }
 
-export interface SpellScaling {
-	mode: "none" | "slot" | "characterLevel";
-	baseLevel?: SpellLevel; // for slot‑based
-	
-	damageByLevel?: Record<number, { diceCount: number; diceValue: number }>; // Acid Splash
-	
-	diceBySlot?:{
-		count: number;
-		diceValue: number;
-	}
-
-	maxLevel?: number; // max level of the spell it can be cast at (ex: hail of thorns at level 6)
+export interface SpellScalingDice {
+	diceCount: number;
+	diceValue: number;
 }
+
+export type SpellScaling =
+	| {
+			/** Cantrip scaling by total character level. */
+			mode: "characterLevel";
+			baseLevel: SpellLevel;
+			damageByLevel: Record<number, SpellScalingDice>;
+			maxLevel: number;
+	  }
+	| {
+			/** Upcast scaling: extra dice per slot level above `baseLevel`. */
+			mode: "slot";
+			baseLevel: SpellLevel;
+			diceBySlot: SpellScalingDice;
+			maxLevel?: number;
+	  };
 
 export interface SpellComponents {
 	verbal: boolean;

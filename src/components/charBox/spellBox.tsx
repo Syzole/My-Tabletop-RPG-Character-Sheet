@@ -1,3 +1,4 @@
+import { Character } from "@/types/character";
 import { CharacterSpellEntry, CharacterSpellcasting } from "@/types/spellcasting";
 import useCharacterStore from "@/stores/CharacterStore";
 import { useEffect, useRef, useState } from "react";
@@ -6,8 +7,11 @@ import {
 	calculateSpellAttackBonus,
 	calculateSpellSaveDC,
 	castSpell,
+	CastMethod,
 	restoreLeveledSpellSlot,
 	restorePactSpellSlot,
+	takeLongRest,
+	takeShortRest,
 } from "@/utils/spell";
 import { castingTimeType, Spell, SpellLevel } from "@/types/spell";
 import { capitalizeFirstLetter } from "@/utils/text";
@@ -63,11 +67,10 @@ function formatSaveAbility(saveAbility: statName): string {
 	return saveAbilities[saveAbility];
 }
 
-function formatHitOrDC(spell: Spell): string {
-	if (spell.isAttackRoll === "ranged") return `+ ${calculateSpellAttackBonus(spell.name)}`;
-	if (spell.isAttackRoll === "melee") return `+ ${calculateSpellAttackBonus(spell.name)}`;
+function formatHitOrDC(character: Character, spell: Spell): string {
+	if (spell.isAttackRoll) return `+ ${calculateSpellAttackBonus(character, spell.name)}`;
 	if (spell.saveAbility) {
-		return `${formatSaveAbility(spell.saveAbility)} ${calculateSpellSaveDC(spell.name)}`;
+		return `${formatSaveAbility(spell.saveAbility)} ${calculateSpellSaveDC(character, spell.name)}`;
 	}
 	return "—";
 }
@@ -137,7 +140,7 @@ function SpellSlotBoxes({
 }
 
 export default function SpellBox({ classname }: { classname?: string }) {
-	const { character } = useCharacterStore();
+	const { character, setCharacter } = useCharacterStore();
 	if (!character) {
 		return <></>;
 	}
@@ -219,6 +222,24 @@ export default function SpellBox({ classname }: { classname?: string }) {
 
 	return (
 		<div className={ `spell-box flex flex-col gap-5 w-full min-w-0 ${classname ?? ""}` }>
+			<div className="flex flex-wrap items-center justify-end gap-2">
+				<button
+					type="button"
+					className="btn btn-sm btn-outline"
+					title="Refresh pact slots and short-rest free casts"
+					onClick={ () => setCharacter(takeShortRest(character)) }
+				>
+					Short Rest
+				</button>
+				<button
+					type="button"
+					className="btn btn-sm btn-outline"
+					title="Refresh spell slots, pact slots, and free casts"
+					onClick={ () => setCharacter(takeLongRest(character)) }
+				>
+					Long Rest
+				</button>
+			</div>
 			{ cantripRows.length > 0 && (
 				<section
 					key="cantrips"
@@ -235,7 +256,7 @@ export default function SpellBox({ classname }: { classname?: string }) {
 					<div className="overflow-x-auto overflow-y-visible">
 						<SpellTable
 							rows={ cantripRows }
-							spellcasting={ spellcasting }
+							character={ character }
 							slotContext={ null }
 							castSlotLevel={ null }
 						/>
@@ -271,7 +292,10 @@ export default function SpellBox({ classname }: { classname?: string }) {
 													usedSlots={ leveledPool.used }
 													filledClassName="border-primary bg-primary hover:bg-primary/90"
 													labelPrefix="Spell slots"
-													onRestore={ () => restoreLeveledSpellSlot(spellcasting, slotLevel) }
+													onRestore={ () => {
+														const next = restoreLeveledSpellSlot(character, slotLevel);
+														if (next) setCharacter(next);
+													} }
 												/>
 											</div>
 										) }
@@ -284,7 +308,10 @@ export default function SpellBox({ classname }: { classname?: string }) {
 													usedSlots={ pactPoolAtLevel.used }
 													filledClassName="border-accent bg-accent hover:bg-accent/90"
 													labelPrefix="Pact slots"
-													onRestore={ () => restorePactSpellSlot(spellcasting) }
+													onRestore={ () => {
+														const next = restorePactSpellSlot(character);
+														if (next) setCharacter(next);
+													} }
 												/>
 											</div>
 										) }
@@ -299,7 +326,7 @@ export default function SpellBox({ classname }: { classname?: string }) {
 								) : (
 									<SpellTable
 										rows={ tierRows }
-										spellcasting={ spellcasting }
+										character={ character }
 										slotContext={ slotLevel }
 										castSlotLevel={ slotLevel }
 									/>
@@ -331,7 +358,7 @@ export default function SpellBox({ classname }: { classname?: string }) {
 							<div className="overflow-x-auto overflow-y-visible">
 								<SpellTable
 									rows={ rows }
-									spellcasting={ spellcasting }
+									character={ character }
 									slotContext={ null }
 									castSlotLevel={ baseLevel }
 								/>
@@ -343,12 +370,22 @@ export default function SpellBox({ classname }: { classname?: string }) {
 	);
 }
 
+function allowsSlotCasting(entry: CharacterSpellEntry): boolean {
+	return !entry.freeCasts || entry.freeCasts.canUseSlotsAfterFreeCasts === true;
+}
+
+function canConsumeFreeCast(entry: CharacterSpellEntry): boolean {
+	const free = entry.freeCasts;
+	return !!free && free.used < free.max;
+}
+
 function canConsumeSlot(
 	spellcasting: CharacterSpellcasting,
 	castSlotLevel: number,
 	entry: CharacterSpellEntry,
 ): boolean {
 	if (entry.spell.level === SpellLevel.Cantrip) return true;
+	if (!allowsSlotCasting(entry)) return false;
 	const pool = spellcasting.leveledSlots?.[ castSlotLevel ];
 	return !!(pool && pool.used < pool.max);
 }
@@ -360,6 +397,7 @@ function canConsumePactSlot(
 	castSlotLevel: number,
 ): boolean {
 	if (entry.spell.level === SpellLevel.Cantrip) return true;
+	if (!allowsSlotCasting(entry)) return false;
 	const pact = spellcasting.pactSlots;
 	return !!(
 		pact &&
@@ -370,26 +408,37 @@ function canConsumePactSlot(
 }
 
 function CastButton({
+	character,
 	spellcasting,
 	spellKey,
 	entry,
 	levelToConsume,
 }: {
+	character: Character;
 	spellcasting: CharacterSpellcasting;
 	spellKey: string;
 	entry: CharacterSpellEntry;
 	levelToConsume: number;
 }) {
+	const setCharacter = useCharacterStore((state) => state.setCharacter);
 	const [ showPicker, setShowPicker ] = useState(false);
 	const pickerRef = useRef<HTMLDivElement | null>(null);
 	const buttonRef = useRef<HTMLButtonElement | null>(null);
 	const [ pickerPos, setPickerPos ] = useState<{ top: number; left: number } | null>(null);
 	const isCantrip = entry.spell.level === SpellLevel.Cantrip;
+	const canUseFree = !isCantrip && canConsumeFreeCast(entry);
 	const canUseLeveled = canConsumeSlot(spellcasting, levelToConsume, entry);
 	const canUsePact = canConsumePactSlot(spellcasting, entry, levelToConsume);
-	// Only show choice UI when both pools are valid for this exact cast tier.
-	const needsChoice = !isCantrip && canUseLeveled && canUsePact;
-	const enabled = isCantrip || canUseLeveled || canUsePact;
+	const availableMethods: CastMethod[] = isCantrip
+		? []
+		: [
+			...(canUseFree ? [ "free" as const ] : []),
+			...(canUseLeveled ? [ "slots" as const ] : []),
+			...(canUsePact ? [ "pact" as const ] : []),
+		];
+	// Only show choice UI when more than one pool is valid for this cast tier.
+	const needsChoice = availableMethods.length > 1;
+	const enabled = isCantrip || availableMethods.length > 0;
 
 	function positionPicker() {
 		if (!buttonRef.current) return;
@@ -432,10 +481,17 @@ function CastButton({
 		};
 	}, [ showPicker ]);
 
-	function castWith(method: "slots" | "pact") {
+	function castWith(method: CastMethod) {
 		const selectedLevel =
-			method === "pact" ? (spellcasting.pactSlots?.slotLevel ?? levelToConsume) : levelToConsume;
-		castSpell(spellcasting, method, spellKey, selectedLevel);
+			method === "free"
+				? entry.spell.level
+				: method === "pact"
+					? (spellcasting.pactSlots?.slotLevel ?? levelToConsume)
+					: levelToConsume;
+		const next = castSpell(character, method, spellKey, selectedLevel);
+		if (next && next !== character) {
+			setCharacter(next);
+		}
 		setShowPicker(false);
 		setPickerPos(null);
 	}
@@ -447,10 +503,13 @@ function CastButton({
 				type="button"
 				className="btn btn-sm btn-primary"
 				disabled={ !enabled }
+				title={ entry.freeCasts
+					? `Free casts remaining: ${entry.freeCasts.max - entry.freeCasts.used}/${entry.freeCasts.max}`
+					: undefined }
 				onClick={ () => {
 					if (!needsChoice) {
-						const fallbackMethod: "slots" | "pact" = canUseLeveled || isCantrip ? "slots" : "pact";
-						castWith(fallbackMethod);
+						const method = isCantrip ? "slots" : availableMethods[0];
+						if (method) castWith(method);
 						return;
 					}
 					if (showPicker) {
@@ -471,20 +530,20 @@ function CastButton({
 					className="fixed z-[9999] min-w-44 rounded-md border border-base-300 bg-base-100 p-1 shadow-lg"
 					style={ { top: pickerPos.top, left: pickerPos.left } }
 				>
-					<button
-						type="button"
-						className="btn btn-ghost btn-xs w-full justify-start"
-						onClick={ () => castWith("slots") }
-					>
-						Use spell slot ({ ordinalSpellLevel(levelToConsume) })
-					</button>
-					<button
-						type="button"
-						className="btn btn-ghost btn-xs w-full justify-start"
-						onClick={ () => castWith("pact") }
-					>
-						Use pact slot ({ ordinalSpellLevel(spellcasting.pactSlots?.slotLevel ?? levelToConsume) })
-					</button>
+					{ availableMethods.map((method) => (
+						<button
+							key={ method }
+							type="button"
+							className="btn btn-ghost btn-xs w-full justify-start"
+							onClick={ () => castWith(method) }
+						>
+							{ method === "free"
+								? `Free cast (${entry.freeCasts ? entry.freeCasts.max - entry.freeCasts.used : 0} left)`
+								: method === "pact"
+									? `Use pact slot (${ordinalSpellLevel(spellcasting.pactSlots?.slotLevel ?? levelToConsume)})`
+									: `Use spell slot (${ordinalSpellLevel(levelToConsume)})` }
+						</button>
+					)) }
 				</div>,
 				document.body,
 			) }
@@ -494,16 +553,19 @@ function CastButton({
 
 function SpellTable({
 	rows,
-	spellcasting,
+	character,
 	slotContext,
 	castSlotLevel,
 }: {
 	rows: SpellRow[];
-	spellcasting: CharacterSpellcasting;
+	character: Character;
 	slotContext: number | null;
 	/** Slot level to expend; null cantrips use cast with 0 (no slot). Base fallback: spell level. */
 	castSlotLevel: number | null;
 }) {
+	const spellcasting = character.spellcasting;
+	if (!spellcasting) return null;
+
 	return (
 		<table className="table table-fixed w-full">
 			<colgroup>
@@ -541,6 +603,11 @@ function SpellTable({
 						>
 							<td className="px-3 py-2 align-top">
 								<div className="font-medium">{ spell.name }</div>
+								{ entry.freeCasts && (
+									<div className="text-xs text-base-content/60">
+										Free casts: { entry.freeCasts.max - entry.freeCasts.used }/{ entry.freeCasts.max }
+									</div>
+								) }
 							</td>
 							<td className="px-2 py-2 align-top text-sm text-base-content/90">
 								{ formatCastingTime(spell) }
@@ -549,13 +616,14 @@ function SpellTable({
 								{ formatSpellRange(spell) }
 							</td>
 							<td className="px-2 py-2 align-top text-sm text-base-content/90">
-								{ formatHitOrDC(spell) }
+								{ formatHitOrDC(character, spell) }
 							</td>
 							<td className="px-2 py-2 align-top text-sm text-base-content/90 tabular-nums">
 								{ formatSpellEffect(spell) }
 							</td>
 							<td className="px-3 py-2 text-right align-top">
 								<CastButton
+									character={ character }
 									spellcasting={ spellcasting }
 									spellKey={ spellKey }
 									entry={ entry }

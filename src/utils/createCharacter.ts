@@ -1,4 +1,3 @@
-import { proficiencyBonus } from "@/constants/character";
 import {
   CUSTOM_BACKGROUND_KEY,
   getBackgroundLabel,
@@ -11,8 +10,10 @@ import {
   DRACONIC_ANCESTORS,
   STARTING_SPELLCASTING,
 } from "@/constants/classData";
+import { phbBackgrounds } from "@/private-assets/data/backgrounds/generated/phb.backgrounds";
 import { species as SPECIES_DATA } from "@/private-assets/data/species";
-import type { ChoiceItem, ChoiceOption } from "@/types/class";
+import type { Background } from "@/types/background";
+import type { CharacterClass, ChoiceItem, ChoiceOption } from "@/types/class";
 import type { Character } from "@/types/character";
 import type { Item } from "@/types/item";
 import type { Proficiencies } from "@/types/proficiencies";
@@ -23,15 +24,8 @@ import { resolveSpecies } from "@/utils/species";
 import { getModifier } from "@/utils/stats";
 import { copyUnlockedClassFeatures } from "@/constants/featureSources";
 
-/** Minimal hit-die labels by class display name — extend when you add classes. */
-const DEFAULT_HIT_DIE: Partial<Record<string, string>> = {
-  Rogue: "d8",
-  Sorcerer: "d6",
-  Warlock: "d8",
-  Fighter: "d10",
-};
-
-const DEFAULT_HIT_DIE_VALUE: Partial<Record<string, number>> = {
+/** Minimal hit-die values by class display name — extend when you add classes. */
+const DEFAULT_HIT_DIE: Partial<Record<string, number>> = {
   Rogue: 8,
   Sorcerer: 6,
   Warlock: 8,
@@ -84,6 +78,11 @@ function cloneItem<T>(value: T): T {
   if (value instanceof Set) {
     return new Set(value) as T;
   }
+  if (value instanceof Map) {
+    return new Map(
+      Array.from(value.entries(), ([key, entry]) => [key, cloneItem(entry)]),
+    ) as T;
+  }
   if (Array.isArray(value)) {
     return value.map((entry) => cloneItem(entry)) as T;
   }
@@ -93,6 +92,27 @@ function cloneItem<T>(value: T): T {
     ) as T;
   }
   return value;
+}
+
+function resolveBackground(
+  backgroundKey: BackgroundSelectionKey,
+  customName?: string,
+): Background {
+  const label =
+    backgroundKey === CUSTOM_BACKGROUND_KEY
+      ? customName?.trim() || getBackgroundLabel(backgroundKey)
+      : getBackgroundLabel(backgroundKey);
+  const source =
+    backgroundKey === CUSTOM_BACKGROUND_KEY ? undefined : phbBackgrounds[label];
+  return source
+    ? cloneItem(source)
+    : {
+        name: label,
+        source: "Custom",
+        proficiencies: { skills: [], languages: new Map(), tools: new Set() },
+        gold: 0,
+        startingItems: { automatic: {}, choices: [] },
+      };
 }
 
 function addItem(
@@ -153,13 +173,12 @@ function addChoiceOption(
 }
 
 function calculateHitPoints(
-  classDisplayName: string,
+  hitDie: number,
   level: number,
   baseStats: Stats,
   hpMode: HpMode | undefined,
   manualHpByLevel: number[] | undefined,
 ): number {
-  const hitDie = DEFAULT_HIT_DIE_VALUE[classDisplayName] ?? 8;
   const conModifier = getModifier(baseStats.constitution);
   const levelOneHp = hitDie + conModifier;
 
@@ -196,11 +215,11 @@ export function createCharacter(input: CreateCharacterInput): Character {
       : undefined;
   const classStartingInfo = CLASS_STARTING_INFO[classDisplayName];
   const backgroundKey = input.backgroundKey ?? CUSTOM_BACKGROUND_KEY;
-  const backgroundName =
-    backgroundKey === CUSTOM_BACKGROUND_KEY
-      ? input.background?.trim() || getBackgroundLabel(backgroundKey)
-      : getBackgroundLabel(backgroundKey);
+  const background = resolveBackground(backgroundKey, input.background);
   const backgroundEquipment = getBackgroundStartingEquipment(backgroundKey);
+  const classes: CharacterClass[] = [
+    { class: classDisplayName, subclass, level },
+  ];
   const baseStats = getValidatedBaseStats(input.baseStats);
   const equipment = { ...backgroundEquipment };
   const savingThrows = { ...defaultSavingThrows };
@@ -276,9 +295,9 @@ export function createCharacter(input: CreateCharacterInput): Character {
     throw new Error("No species data available to create a character.");
   }
 
-  const die = DEFAULT_HIT_DIE[classDisplayName] ?? "d8";
+  const hitDie = DEFAULT_HIT_DIE[classDisplayName] ?? 8;
   const hp = calculateHitPoints(
-    classDisplayName,
+    hitDie,
     level,
     baseStats,
     input.hpMode,
@@ -288,11 +307,7 @@ export function createCharacter(input: CreateCharacterInput): Character {
     resolved.languages ? [...resolved.languages] : [],
   );
 
-  const features = copyUnlockedClassFeatures({
-    class: classDisplayName,
-    subclass,
-    level,
-  }).features;
+  const features = copyUnlockedClassFeatures({ classes }).features;
 
   const expertiseFeature = features["Expertise"];
   if (expertiseFeature && input.expertiseSelections?.length) {
@@ -329,14 +344,11 @@ export function createCharacter(input: CreateCharacterInput): Character {
     name: input.name.trim() || "Unnamed",
     playerName: input.playerName?.trim() ?? "",
     race: resolved,
-    background: backgroundName,
+    background,
     alignment: input.alignment?.trim() ?? "True Neutral",
-    class: classDisplayName,
-    subclass,
+    classes,
     level,
     baseStats,
-    proficiencyBonus:
-      proficiencyBonus[level as keyof typeof proficiencyBonus] ?? 2,
     inspiration: false,
     savingThrows,
     skills,
@@ -353,7 +365,7 @@ export function createCharacter(input: CreateCharacterInput): Character {
       isStabilized: false,
     },
     hitDice: {
-      [die]: { total: level, used: 0 },
+      [`d${hitDie}`]: { total: level, used: 0 },
     },
     equipment,
     currency: {
