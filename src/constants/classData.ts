@@ -4,7 +4,7 @@ import {
 } from "@/private-assets/data/classes";
 import { CLASS_STARTING_INFO as PRIVATE_CLASS_STARTING_INFO } from "@/private-assets/data/classStartingInfo";
 import type { ClassingStartingInfo } from "@/types/class";
-import type { Feature, FeatureScaling } from "@/types/feature";
+import { featureType, type Feature, type FeatureScaling } from "@/types/feature";
 import type { CharacterSpellcasting } from "@/types/spellcasting";
 import type { Spell } from "@/types/spell";
 import {
@@ -40,17 +40,29 @@ const CLASS_FEATURE_SCALING: Partial<Record<string, Record<string, FeatureScalin
 	},
 };
 
-function withFeatureScaling(
+/** App-side corrections to generated catalog metadata. */
+const CLASS_FEATURE_OVERRIDES: Partial<
+	Record<string, Record<string, Partial<Pick<Feature, "type">>>>
+> = {
+	Rogue: {
+		"Sneak Attack": { type: featureType.Other },
+	},
+};
+
+function withFeatureOverrides(
 	features: Record<string, Feature> | undefined,
 	scalingByFeature: Record<string, FeatureScaling> | undefined,
+	overridesByFeature: Record<string, Partial<Pick<Feature, "type">>> | undefined,
 ): Record<string, Feature> {
 	if (!features) return {};
-	if (!scalingByFeature) return features;
+	if (!scalingByFeature && !overridesByFeature) return features;
 	return Object.fromEntries(
-		Object.entries(features).map(([key, feature]) => [
-			key,
-			scalingByFeature[key] ? { ...feature, scaling: scalingByFeature[key] } : feature,
-		]),
+		Object.entries(features).map(([key, feature]) => {
+			const scaling = scalingByFeature?.[key];
+			const override = overridesByFeature?.[key];
+			if (!scaling && !override) return [key, feature];
+			return [key, { ...feature, ...override, ...(scaling ? { scaling } : {}) }];
+		}),
 	);
 }
 
@@ -66,7 +78,11 @@ export const CLASS_FEATURE_MAP: Partial<Record<string, Record<string, Feature>>>
 			[sorcerer.name]: sorcererPHBFeatures,
 		}).map(([className, features]) => [
 			className,
-			withFeatureScaling(features, CLASS_FEATURE_SCALING[className]),
+			withFeatureOverrides(
+				features,
+				CLASS_FEATURE_SCALING[className],
+				CLASS_FEATURE_OVERRIDES[className],
+			),
 		]),
 	);
 

@@ -30,8 +30,18 @@ export type proficiencyBonusContext = {
 	type: "proficiencyBonus";
 };
 
+export type InitiativeContext = {
+	type: "initiative";
+};
+
 // Union of all modifier contexts
-export type ModifierContext = AttackRollContext | SavingThrowContext | SkillCheckContext | StatContext | ACContext;
+export type ModifierContext =
+	| AttackRollContext
+	| SavingThrowContext
+	| SkillCheckContext
+	| StatContext
+	| ACContext
+	| InitiativeContext;
 
 // Generic modifier spec that can target any context type
 export interface ModifierSpec<T extends ModifierContext["type"] = ModifierContext["type"]> {

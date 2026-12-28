@@ -14,19 +14,24 @@ import { calculateProficiencyBonus } from "./proficiency";
 //TODO: add something to check if they are like a tortle or something that mods ac
 export function calculateAC(character: Character): number {
   const dexterityModifier = getModifier(character.baseStats.dexterity);
+  const bonus =
+    getModifiers(character, {
+      type: "ac",
+      isWearingArmor: !!character.armor?.equipped,
+    }) ?? 0;
 
   if (character.armor?.equipped) {
     const maxDex = character.armor.maxDexBonus ?? dexterityModifier;
-    return character.armor.armorClass + Math.min(dexterityModifier, maxDex);
+    return character.armor.armorClass + Math.min(dexterityModifier, maxDex) + bonus;
   }
 
-  return 10 + dexterityModifier;
+  return 10 + dexterityModifier + bonus;
 }
 
 // TODO: add something to check if they are like a swashbuckler or something that modifies initiative
 export function calculateInitiative(character: Character): number {
   const dexterityModifier = getModifier(character.baseStats.dexterity);
-  return dexterityModifier;
+  return dexterityModifier + (getModifiers(character, { type: "initiative" }) ?? 0);
 }
 //If I did want to make it more optimzied, what I could do
 //instead of adding all simple or all martial
