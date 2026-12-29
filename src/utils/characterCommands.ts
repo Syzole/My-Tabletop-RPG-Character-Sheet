@@ -7,6 +7,18 @@ import type {
 } from "@/types/commands";
 import type { Armor, Item } from "@/types/item";
 import { addFeat, removeFeat } from "@/utils/feats";
+import {
+	FeatureError,
+	rechargeFeature,
+	restoreFeatureCharge,
+	setFeatureUsedThisTurn,
+	useFeatureCharge,
+} from "@/utils/feature";
+import {
+	castSpell,
+	restoreLeveledSpellSlot,
+	restorePactSpellSlot,
+} from "@/utils/spell";
 
 export class CharacterCommandError extends Error {
 	code: string;
@@ -44,6 +56,17 @@ function assertInteger(
 			code,
 			`${label} must be an integer >= ${min}`,
 		);
+	}
+}
+
+function runFeatureAction(action: () => Character): Character {
+	try {
+		return action();
+	} catch (error) {
+		if (error instanceof FeatureError) {
+			throw new CharacterCommandError(error.code, error.message);
+		}
+		throw error;
 	}
 }
 
@@ -504,6 +527,100 @@ export function applyCharacterCommand(
 				);
 			}
 			return removeFeat(character, command.featKey);
+		}
+
+		case "useFeatureCharge": {
+			return runFeatureAction(() =>
+				useFeatureCharge(character, command.featureKey),
+			);
+		}
+
+		case "restoreFeatureCharge": {
+			return runFeatureAction(() =>
+				restoreFeatureCharge(character, command.featureKey),
+			);
+		}
+
+		case "rechargeFeature": {
+			return runFeatureAction(() =>
+				rechargeFeature(character, command.featureKey),
+			);
+		}
+
+		case "setFeatureUsedThisTurn": {
+			if (typeof command.usedThisTurn !== "boolean") {
+				throw new CharacterCommandError(
+					"INVALID_USED_THIS_TURN",
+					"usedThisTurn must be a boolean",
+				);
+			}
+			return runFeatureAction(() =>
+				setFeatureUsedThisTurn(
+					character,
+					command.featureKey,
+					command.usedThisTurn,
+				),
+			);
+		}
+
+		case "castSpell": {
+			if (
+				command.method !== "slots" &&
+				command.method !== "pact" &&
+				command.method !== "free"
+			) {
+				throw new CharacterCommandError(
+					"SPELL_CAST_FAILED",
+					`Unknown cast method: ${String(command.method)}`,
+				);
+			}
+			if (typeof command.spellName !== "string" || command.spellName === "") {
+				throw new CharacterCommandError(
+					"SPELL_CAST_FAILED",
+					"Spell name must be a non-empty string",
+				);
+			}
+			const next = castSpell(
+				character,
+				command.method,
+				command.spellName,
+				command.castLevel,
+			);
+			if (!next) {
+				throw new CharacterCommandError(
+					"SPELL_CAST_FAILED",
+					`Could not cast spell: ${command.spellName}`,
+				);
+			}
+			return next === character ? { ...character } : next;
+		}
+
+		case "restoreSpellSlot": {
+			if (!Number.isInteger(command.slotLevel) || command.slotLevel < 1) {
+				throw new CharacterCommandError(
+					"INVALID_SPELL_SLOT",
+					"Slot level must be an integer >= 1",
+				);
+			}
+			const next = restoreLeveledSpellSlot(character, command.slotLevel);
+			if (!next) {
+				throw new CharacterCommandError(
+					"SPELL_RESTORE_FAILED",
+					`No used spell slot at level ${command.slotLevel}`,
+				);
+			}
+			return next;
+		}
+
+		case "restorePactSpellSlot": {
+			const next = restorePactSpellSlot(character);
+			if (!next) {
+				throw new CharacterCommandError(
+					"SPELL_RESTORE_FAILED",
+					"No used pact spell slot",
+				);
+			}
+			return next;
 		}
 
 		default: {

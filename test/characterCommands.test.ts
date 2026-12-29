@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Character } from "@/types/character";
 import type { CharacterCommand } from "@/types/commands";
 import type { Armor, Item } from "@/types/item";
-import { makeCharacter } from "./fixtures";
+import type { Spell } from "@/types/spell";
+import { SpellLevel } from "@/types/spell";
+import type { CharacterSpellcasting } from "@/types/spellcasting";
+import { statName } from "@/types/stats";
+import { makeCharacter, makeFeature } from "./fixtures";
 import {
 	applyCharacterCommand,
 	CharacterCommandError,
@@ -941,6 +945,169 @@ describe("applyCharacterCommand", () => {
 				{ type: "removeFeat", featKey: "" },
 				"INVALID_FEAT_KEY",
 			);
+		});
+	});
+
+	describe("feature commands", () => {
+		function featureCharacter(): Character {
+			return makeSheetCharacter({
+				features: {
+					"Stroke of Luck": makeFeature("Stroke of Luck", {
+						charges: 2,
+					}),
+					"Sneak Attack": makeFeature("Sneak Attack"),
+				},
+			});
+		}
+
+		it("uses, restores, and recharges feature charges without mutating input", () => {
+			const original = featureCharacter();
+			const snapshot = structuredClone(original);
+
+			const used = applyCharacterCommand(original, {
+				type: "useFeatureCharge",
+				featureKey: "Stroke of Luck",
+			});
+			expect(used.features?.["Stroke of Luck"].chargesUsed).toBe(1);
+			expect(original).toEqual(snapshot);
+
+			const full = applyCharacterCommand(used, {
+				type: "useFeatureCharge",
+				featureKey: "Stroke of Luck",
+			});
+			expect(full.features?.["Stroke of Luck"].chargesUsed).toBe(2);
+
+			const restored = applyCharacterCommand(full, {
+				type: "restoreFeatureCharge",
+				featureKey: "Stroke of Luck",
+			});
+			expect(restored.features?.["Stroke of Luck"].chargesUsed).toBe(1);
+
+			const recharged = applyCharacterCommand(restored, {
+				type: "rechargeFeature",
+				featureKey: "Stroke of Luck",
+			});
+			expect(recharged.features?.["Stroke of Luck"].chargesUsed).toBe(0);
+			expect(full.features?.["Stroke of Luck"].chargesUsed).toBe(2);
+		});
+
+		it("toggles usedThisTurn", () => {
+			const original = featureCharacter();
+			const used = applyCharacterCommand(original, {
+				type: "setFeatureUsedThisTurn",
+				featureKey: "Sneak Attack",
+				usedThisTurn: true,
+			});
+			expect(used.features?.["Sneak Attack"].usedThisTurn).toBe(true);
+			expect(original.features?.["Sneak Attack"].usedThisTurn).toBeUndefined();
+
+			const cleared = applyCharacterCommand(used, {
+				type: "setFeatureUsedThisTurn",
+				featureKey: "Sneak Attack",
+				usedThisTurn: false,
+			});
+			expect(cleared.features?.["Sneak Attack"].usedThisTurn).toBe(false);
+		});
+
+		it("throws command errors for invalid feature actions", () => {
+			const original = featureCharacter();
+			expectCommandError(
+				original,
+				{ type: "useFeatureCharge", featureKey: "Sneak Attack" },
+				"FEATURE_HAS_NO_CHARGES",
+			);
+			expectCommandError(
+				original,
+				{ type: "useFeatureCharge", featureKey: "Missing" },
+				"FEATURE_NOT_FOUND",
+			);
+			expectCommandError(
+				original,
+				{
+					type: "setFeatureUsedThisTurn",
+					featureKey: "Sneak Attack",
+					usedThisTurn: "yes",
+				},
+				"INVALID_USED_THIS_TURN",
+			);
+			expect(original.features?.["Sneak Attack"].usedThisTurn).toBeUndefined();
+		});
+	});
+
+	describe("spell commands", () => {
+		const shield = { name: "Shield", level: SpellLevel.First } as Spell;
+
+		function spellCharacter(
+			overrides: Partial<CharacterSpellcasting> = {},
+		): Character {
+			return makeSheetCharacter({
+				spellcasting: {
+					spells: {
+						Shield: {
+							spell: shield,
+							source: "Feat",
+							ability: statName.Charisma,
+						},
+					},
+					leveledSlots: { 1: { used: 0, max: 2 } },
+					pactSlots: { slotLevel: 1, max: 1, used: 0 },
+					...overrides,
+				},
+			});
+		}
+
+		it("casts a spell, decrementing slots on a copy", () => {
+			const original = spellCharacter();
+			const snapshot = structuredClone(original);
+			const next = applyCharacterCommand(original, {
+				type: "castSpell",
+				method: "slots",
+				spellName: "Shield",
+				castLevel: 1,
+			});
+
+			expect(next.spellcasting?.leveledSlots?.[1].used).toBe(1);
+			expect(original).toEqual(snapshot);
+			expect(next.spellcasting).not.toBe(original.spellcasting);
+		});
+
+		it("returns SPELL_CAST_FAILED for an invalid spell and leaves input unchanged", () => {
+			const original = spellCharacter();
+			const snapshot = structuredClone(original);
+			expectCommandError(
+				original,
+				{
+					type: "castSpell",
+					method: "slots",
+					spellName: "Missing",
+					castLevel: 1,
+				},
+				"SPELL_CAST_FAILED",
+			);
+			expect(original).toEqual(snapshot);
+		});
+
+		it("restores leveled and pact slots on copies", () => {
+			const original = spellCharacter({
+				leveledSlots: { 1: { used: 2, max: 2 } },
+				pactSlots: { slotLevel: 1, max: 1, used: 1 },
+			});
+			const snapshot = structuredClone(original);
+
+			const restored = applyCharacterCommand(original, {
+				type: "restoreSpellSlot",
+				slotLevel: 1,
+			});
+			expect(restored.spellcasting?.leveledSlots?.[1].used).toBe(1);
+			expect(restored.spellcasting).not.toBe(original.spellcasting);
+			expect(original).toEqual(snapshot);
+
+			const restoredPact = applyCharacterCommand(original, {
+				type: "restorePactSpellSlot",
+			});
+			expect(restoredPact.spellcasting?.pactSlots?.used).toBe(0);
+			expect(restoredPact.spellcasting).not.toBe(original.spellcasting);
+			expect(original).toEqual(snapshot);
 		});
 	});
 
