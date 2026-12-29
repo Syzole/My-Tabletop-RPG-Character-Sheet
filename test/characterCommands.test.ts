@@ -786,6 +786,164 @@ describe("applyCharacterCommand", () => {
 		});
 	});
 
+	describe("addFeat", () => {
+		it("adds a feat and applies ability increases without mutating the original", () => {
+			const original = makeSheetCharacter({
+				level: 4,
+				baseStats: {
+					strength: 10,
+					dexterity: 10,
+					constitution: 10,
+					intelligence: 10,
+					wisdom: 10,
+					charisma: 10,
+				},
+			});
+			const snapshot = structuredClone(original);
+			const next = applyCharacterCommand(original, {
+				type: "addFeat",
+				featName: "Ability Score Improvement",
+				abilityPicks: { dexterity: 2 },
+			});
+
+			expect(next.baseStats.dexterity).toBe(12);
+			expect(next.feats?.["Ability Score Improvement"]?.name).toBe(
+				"Ability Score Improvement",
+			);
+			expect(original).toEqual(snapshot);
+		});
+
+		it("adds repeatable feat copies under suffixed keys", () => {
+			const base = makeSheetCharacter({ level: 4 });
+			const first = applyCharacterCommand(base, {
+				type: "addFeat",
+				featName: "Ability Score Improvement",
+				abilityPicks: { dexterity: 2 },
+			});
+			const second = applyCharacterCommand(first, {
+				type: "addFeat",
+				featName: "Ability Score Improvement",
+				abilityPicks: { strength: 2 },
+			});
+
+			expect(second.feats?.["Ability Score Improvement (2)"]?.name).toBe(
+				"Ability Score Improvement",
+			);
+			expect(second.baseStats.dexterity).toBe(12);
+			expect(second.baseStats.strength).toBe(12);
+		});
+
+		it("applies and reverses CON hit point adjustments", () => {
+			const original = makeSheetCharacter({
+				level: 4,
+				baseStats: {
+					strength: 10,
+					dexterity: 10,
+					constitution: 10,
+					intelligence: 10,
+					wisdom: 10,
+					charisma: 10,
+				},
+				hitPoints: { current: 20, max: 24, temporary: 0 },
+			});
+			const added = applyCharacterCommand(original, {
+				type: "addFeat",
+				featName: "Ability Score Improvement",
+				abilityPicks: { constitution: 2 },
+			});
+			expect(added.hitPoints).toEqual({ current: 24, max: 28, temporary: 0 });
+
+			const removed = applyCharacterCommand(added, {
+				type: "removeFeat",
+				featKey: "Ability Score Improvement",
+			});
+			expect(removed.hitPoints).toEqual({ current: 20, max: 24, temporary: 0 });
+			expect(removed.baseStats.constitution).toBe(10);
+		});
+
+		it("throws CharacterCommandError for invalid feat additions", () => {
+			const original = makeSheetCharacter({ level: 4 });
+			expectCommandError(
+				original,
+				{ type: "addFeat", featName: "Nonexistent Feat" },
+				"INVALID_FEAT",
+			);
+			expectCommandError(
+				original,
+				{
+					type: "addFeat",
+					featName: "Ability Score Improvement",
+					abilityPicks: { dexterity: 3 },
+				},
+				"INVALID_FEAT",
+			);
+			expectCommandError(
+				original,
+				{ type: "addFeat", featName: "" },
+				"INVALID_FEAT_NAME",
+			);
+			expectCommandError(
+				original,
+				{
+					type: "addFeat",
+					featName: "Ability Score Improvement",
+					abilityPicks: [],
+				},
+				"INVALID_ABILITY_PICKS",
+			);
+
+			const withAlert = applyCharacterCommand(original, {
+				type: "addFeat",
+				featName: "Alert",
+			});
+			expectCommandError(
+				withAlert,
+				{ type: "addFeat", featName: "Alert" },
+				"INVALID_FEAT",
+			);
+		});
+	});
+
+	describe("removeFeat", () => {
+		it("removes the exact feat key and restores ability increases", () => {
+			const original = makeSheetCharacter({ level: 4 });
+			const first = applyCharacterCommand(original, {
+				type: "addFeat",
+				featName: "Ability Score Improvement",
+				abilityPicks: { dexterity: 2 },
+			});
+			const second = applyCharacterCommand(first, {
+				type: "addFeat",
+				featName: "Ability Score Improvement",
+				abilityPicks: { strength: 2 },
+			});
+			const snapshot = structuredClone(second);
+			const next = applyCharacterCommand(second, {
+				type: "removeFeat",
+				featKey: "Ability Score Improvement (2)",
+			});
+
+			expect(next.feats?.["Ability Score Improvement (2)"]).toBeUndefined();
+			expect(next.feats?.["Ability Score Improvement"]).toBeDefined();
+			expect(next.baseStats.strength).toBe(10);
+			expect(next.baseStats.dexterity).toBe(12);
+			expect(second).toEqual(snapshot);
+		});
+
+		it("throws CharacterCommandError for missing or invalid keys", () => {
+			expectCommandError(
+				makeSheetCharacter(),
+				{ type: "removeFeat", featKey: "Alert" },
+				"FEAT_NOT_FOUND",
+			);
+			expectCommandError(
+				makeSheetCharacter(),
+				{ type: "removeFeat", featKey: "" },
+				"INVALID_FEAT_KEY",
+			);
+		});
+	});
+
 	it("throws UNSUPPORTED_COMMAND for commands not yet implemented", () => {
 		expectCommandError(
 			makeSheetCharacter(),
@@ -817,6 +975,7 @@ describe("applyCharacterCommand", () => {
 			{ type: "setDeathSaves", successes: 1, failures: 1, isStabilized: true },
 			{ type: "setCurrency", currency: { gold: 3 } },
 			{ type: "setTextField", field: "flaws", value: ["reckless"] },
+			{ type: "addFeat", featName: "Alert" },
 		];
 
 		for (const command of commands) {

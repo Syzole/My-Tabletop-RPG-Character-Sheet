@@ -6,6 +6,7 @@ import type {
 	TextFieldKey,
 } from "@/types/commands";
 import type { Armor, Item } from "@/types/item";
+import { addFeat, removeFeat } from "@/utils/feats";
 
 export class CharacterCommandError extends Error {
 	code: string;
@@ -448,6 +449,61 @@ export function applyCharacterCommand(
 				delete next.armor;
 			}
 			return next;
+		}
+
+		case "addFeat": {
+			if (
+				typeof command.featName !== "string" ||
+				command.featName.trim() === ""
+			) {
+				throw new CharacterCommandError(
+					"INVALID_FEAT_NAME",
+					"Feat name must be a non-empty string",
+				);
+			}
+			if (
+				command.abilityPicks !== undefined &&
+				(typeof command.abilityPicks !== "object" ||
+					command.abilityPicks === null ||
+					Array.isArray(command.abilityPicks))
+			) {
+				throw new CharacterCommandError(
+					"INVALID_ABILITY_PICKS",
+					"Ability picks must be an object",
+				);
+			}
+			try {
+				return addFeat(character, command.featName, command.abilityPicks);
+			} catch (error) {
+				throw new CharacterCommandError(
+					"INVALID_FEAT",
+					error instanceof Error ? error.message : "Invalid feat",
+				);
+			}
+		}
+
+		case "removeFeat": {
+			if (
+				typeof command.featKey !== "string" ||
+				command.featKey.trim() === ""
+			) {
+				throw new CharacterCommandError(
+					"INVALID_FEAT_KEY",
+					"Feat key must be a non-empty string",
+				);
+			}
+			if (
+				!Object.prototype.hasOwnProperty.call(
+					character.feats ?? {},
+					command.featKey,
+				)
+			) {
+				throw new CharacterCommandError(
+					"FEAT_NOT_FOUND",
+					`Feat not found: ${command.featKey}`,
+				);
+			}
+			return removeFeat(character, command.featKey);
 		}
 
 		default: {
