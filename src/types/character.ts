@@ -59,6 +59,7 @@ export interface Character {
   ideals?: string[];
   bonds?: string[];
   flaws?: string[];
+  notes?: string;
 
   /**
    * Owned class + subclass feature instances (cloned from catalogs at create / level-up).
