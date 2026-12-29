@@ -6,7 +6,7 @@ Small map of the codebase for whoever changes it next. If this file and the code
 
 A Next.js App Router app that renders a D&D 5e character sheet in the browser. There is no backend and no persistence: the character lives in a Zustand store and is lost on refresh. Rule math lives in `src/utils`, data catalogs live in `src/private-assets` (a git submodule), and UI components only read the store and call those helpers.
 
-Planned storage/API/offline architecture (not implemented yet): `docs/superpowers/specs/2026-12-28-storage-architecture-design.md`.
+Planned storage/API/offline architecture (not implemented yet): `src/private-assets/notes/superpowers/specs/2026-12-28-storage-architecture-design.md`.
 
 ## What lives where
 
