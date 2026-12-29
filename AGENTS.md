@@ -18,7 +18,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Project
 - Next.js (App Router) + React + TypeScript + Zustand + Tailwind/DaisyUI D&D 5e character-sheet app. No backend/persistence; character state is in-memory and lost on refresh.
-- Commands: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`. `npm run sync` runs `git pull origin main && git submodule update --remote --merge && cd src/private-assets && git checkout main`.
+- Commands: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`, `npm test` (Vitest run), `npm run test:watch`. `npm run sync` runs `git pull origin main && git submodule update --remote --merge && cd src/private-assets && git checkout main`.
 - `src/private-assets` is a git submodule with a private remote (`.gitmodules`); it may be unavailable. Do not move app logic into it and do not hand-edit generated data there. `.gitignore` also ignores local `src/mocks`, `src/scripts`, `src/data` scratch paths; shared data/mocks/scripts live under `src/private-assets`.
 
 ## Architecture (see `DESIGN.md` for map + TODO mapping)
@@ -34,5 +34,5 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `DESIGN.md` and `TODO.md` carry verified repo context/backlog; update `DESIGN.md` when architecture changes.
 
 ## Verification
-- No test runner script. `npm run lint` currently fails on existing repo-wide issues; `npx tsc --noEmit` currently reports errors only in `src/private-assets/scripts/*` (not app code).
-- For rule/math changes, run focused smoke scripts when relevant: `npx tsx --tsconfig tsconfig.json src/private-assets/scripts/smokeFeatureUnlocks.ts` and/or `npx tsx --tsconfig tsconfig.json src/private-assets/scripts/smokeSpecies.ts` (exit non-zero on failure). Use a throwaway `tsx` script for other pure-logic checks.
+- `npm test` runs the Vitest unit tests (`test/**/*.test.ts` at repo root; `@/*` alias configured in `vitest.config.mts`, shared fixtures in `test/fixtures.ts`). `npm run lint` currently fails on existing repo-wide issues; `npx tsc --noEmit` currently reports errors only in `src/private-assets/scripts/*` (not app code).
+- For rule/math changes, add or update unit tests under `test/*.test.ts` and run `npm test`. Smoke scripts in `src/private-assets/scripts/` still exist for private-assets checks: `npx tsx --tsconfig tsconfig.json src/private-assets/scripts/smokeFeatureUnlocks.ts` / `smokeSpecies.ts` (some are stale).

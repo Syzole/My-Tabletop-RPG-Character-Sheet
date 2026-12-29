@@ -6,6 +6,8 @@ Small map of the codebase for whoever changes it next. If this file and the code
 
 A Next.js App Router app that renders a D&D 5e character sheet in the browser. There is no backend and no persistence: the character lives in a Zustand store and is lost on refresh. Rule math lives in `src/utils`, data catalogs live in `src/private-assets` (a git submodule), and UI components only read the store and call those helpers.
 
+Planned storage/API/offline architecture (not implemented yet): `docs/superpowers/specs/2026-12-28-storage-architecture-design.md`.
+
 ## What lives where
 
 | Path | What it is |
@@ -101,5 +103,5 @@ Two rules that follow from this:
 - **`page.tsx` only loads the mock when the store is empty.** Keep that guard, or creating a character stops working.
 - **Spell helpers are pure and take `Character`.** `calculateSpellAttackBonus` / `calculateSpellSaveDC` / `castSpell` / restore/rest helpers in `utils/spell.ts` return updated copies instead of reading or mutating the store.
 - **Proficiency bonus is derived from level.** Use `calculateProficiencyBonus(character.level)` from `utils/proficiency.ts`; there is no stored `Character.proficiencyBonus` field.
-- **No test runner.** `npm run lint` passes; `tsc --noEmit` reports errors only from `private-assets/scripts`. Verify rule changes with a throwaway script or the `smoke*.ts` scripts in `private-assets/scripts` (some are stale; `smokeFeatureUnlocks.ts` passes, `smokeItems.ts` passes, `smokeSpecies.ts` currently has broken imports).
+- **Tests:** `npm test` runs Vitest unit tests under root `test/` as `test/**/*.test.ts` (shared fixtures in `test/fixtures.ts`; `@/*` alias in `vitest.config.mts`); `npm run test:watch` for watch mode. `npm run lint` passes; `tsc --noEmit` reports errors only from `private-assets/scripts`. Smoke scripts remain in `private-assets/scripts` (some are stale; `smokeFeatureUnlocks.ts` passes, `smokeItems.ts` passes, `smokeSpecies.ts` currently has broken imports).
 - **`src/private-assets` is a git submodule** with a private remote. Do not move app logic into it; do not edit generated data by hand.
