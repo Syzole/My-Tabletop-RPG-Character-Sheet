@@ -3,10 +3,11 @@ import { SpellLevel } from "@/types/spell";
 import {
 	CharacterSpellEntry,
 	CharacterSpellcasting,
-	LeveledSpellSlotPool,
 } from "@/types/spellcasting";
 import { calculateProficiencyBonus } from "./proficiency";
 import { getModifier } from "./stats";
+
+export { takeLongRest, takeShortRest } from "./rest";
 
 export type CastMethod = "slots" | "pact" | "free";
 
@@ -133,56 +134,6 @@ export function restorePactSpellSlot(character: Character): Character | null {
 		...spellcasting,
 		pactSlots: { ...pactSlots, used: pactSlots.used - 1 },
 	});
-}
-
-type FreeCastReset = NonNullable<CharacterSpellEntry["freeCasts"]>["reset"];
-
-function resetSpellcasting(
-	character: Character,
-	shouldResetFreeCasts: (reset: FreeCastReset) => boolean,
-	resetLeveledSlots: boolean,
-): Character {
-	const spellcasting = character.spellcasting;
-	if (!spellcasting) return character;
-
-	const spells: Record<string, CharacterSpellEntry> = {};
-	for (const [ key, entry ] of Object.entries(spellcasting.spells)) {
-		spells[ key ] =
-			entry.freeCasts && shouldResetFreeCasts(entry.freeCasts.reset)
-				? { ...entry, freeCasts: { ...entry.freeCasts, used: 0 } }
-				: entry;
-	}
-
-	const leveledSlots: LeveledSpellSlotPool | undefined =
-		resetLeveledSlots && spellcasting.leveledSlots
-			? Object.fromEntries(
-				Object.entries(spellcasting.leveledSlots).map(([ level, pool ]) => [
-					Number(level),
-					{ ...pool, used: 0 },
-				]),
-			)
-			: spellcasting.leveledSlots;
-
-	const pactSlots = spellcasting.pactSlots
-		? { ...spellcasting.pactSlots, used: 0 }
-		: undefined;
-
-	return withSpellcasting(character, {
-		...spellcasting,
-		spells,
-		leveledSlots,
-		pactSlots,
-	});
-}
-
-/** Short rest: refresh pact slots and short-rest free casts. */
-export function takeShortRest(character: Character): Character {
-	return resetSpellcasting(character, (reset) => reset === "shortRest", false);
-}
-
-/** Long rest: refresh all slots and free casts except "other" resets. */
-export function takeLongRest(character: Character): Character {
-	return resetSpellcasting(character, (reset) => reset !== "other", true);
 }
 
 export function calculateSpellAttackBonus(character: Character, spellName: string): number {

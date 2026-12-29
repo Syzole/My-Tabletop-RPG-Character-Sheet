@@ -14,6 +14,7 @@ import {
 	setFeatureUsedThisTurn,
 	useFeatureCharge,
 } from "@/utils/feature";
+import { takeLongRest, takeShortRest } from "@/utils/rest";
 import {
 	castSpell,
 	restoreLeveledSpellSlot,
@@ -622,6 +623,12 @@ export function applyCharacterCommand(
 			}
 			return next;
 		}
+
+		case "shortRest":
+			return takeShortRest(character);
+
+		case "longRest":
+			return takeLongRest(character);
 
 		default: {
 			const type = (command as { type?: string }).type ?? "unknown";

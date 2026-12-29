@@ -1114,11 +1114,6 @@ describe("applyCharacterCommand", () => {
 	it("throws UNSUPPORTED_COMMAND for commands not yet implemented", () => {
 		expectCommandError(
 			makeSheetCharacter(),
-			{ type: "shortRest" },
-			"UNSUPPORTED_COMMAND",
-		);
-		expectCommandError(
-			makeSheetCharacter(),
 			{ type: "doesNotExist" },
 			"UNSUPPORTED_COMMAND",
 		);

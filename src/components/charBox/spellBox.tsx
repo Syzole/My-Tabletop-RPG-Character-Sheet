@@ -10,9 +10,8 @@ import {
 	CastMethod,
 	restoreLeveledSpellSlot,
 	restorePactSpellSlot,
-	takeLongRest,
-	takeShortRest,
 } from "@/utils/spell";
+import { takeLongRest, takeShortRest } from "@/utils/rest";
 import { castingTimeType, Spell, SpellLevel } from "@/types/spell";
 import { capitalizeFirstLetter } from "@/utils/text";
 import { statName } from "@/types/stats";

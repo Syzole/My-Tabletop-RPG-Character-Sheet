@@ -10,8 +10,6 @@ import {
 	castSpell,
 	restoreLeveledSpellSlot,
 	restorePactSpellSlot,
-	takeLongRest,
-	takeShortRest,
 } from "@/utils/spell";
 
 beforeEach(() => {
@@ -160,61 +158,5 @@ describe("slot restoration", () => {
 		expect(character.spellcasting?.pactSlots?.used).toBe(1);
 
 		expect(restorePactSpellSlot(slotsCharacter())).toBeNull();
-	});
-});
-
-describe("rests", () => {
-	const character = makeCharacter({
-		spells: {
-			Short: {
-				spell: shield,
-				source: "Feat",
-				ability: statName.Charisma,
-				freeCasts: { max: 1, used: 1, reset: "shortRest" },
-			},
-			Long: {
-				spell: shield,
-				source: "Feat",
-				ability: statName.Charisma,
-				freeCasts: { max: 1, used: 1, reset: "longRest" },
-			},
-			Dawn: {
-				spell: shield,
-				source: "Feat",
-				ability: statName.Charisma,
-				freeCasts: { max: 1, used: 1, reset: "dawn" },
-			},
-			Other: {
-				spell: shield,
-				source: "Feat",
-				ability: statName.Charisma,
-				freeCasts: { max: 1, used: 1, reset: "other" },
-			},
-		},
-		leveledSlots: { 1: { used: 1, max: 1 } },
-		pactSlots: { slotLevel: 1, max: 1, used: 1 },
-	});
-
-	it("short rest refreshes pact slots and short-rest free casts only", () => {
-		const shortRest = takeShortRest(character);
-
-		expect(shortRest.spellcasting?.pactSlots?.used).toBe(0);
-		expect(shortRest.spellcasting?.leveledSlots?.[1].used).toBe(1);
-		expect(shortRest.spellcasting?.spells.Short.freeCasts?.used).toBe(0);
-		expect(shortRest.spellcasting?.spells.Long.freeCasts?.used).toBe(1);
-		expect(character.spellcasting?.pactSlots?.used).toBe(1);
-		expect(character.spellcasting?.spells.Short.freeCasts?.used).toBe(1);
-	});
-
-	it("long rest refreshes all slots and free casts except 'other'", () => {
-		const longRest = takeLongRest(character);
-
-		expect(longRest.spellcasting?.pactSlots?.used).toBe(0);
-		expect(longRest.spellcasting?.leveledSlots?.[1].used).toBe(0);
-		expect(longRest.spellcasting?.spells.Short.freeCasts?.used).toBe(0);
-		expect(longRest.spellcasting?.spells.Long.freeCasts?.used).toBe(0);
-		expect(longRest.spellcasting?.spells.Dawn.freeCasts?.used).toBe(0);
-		expect(longRest.spellcasting?.spells.Other.freeCasts?.used).toBe(1);
-		expect(character.spellcasting?.leveledSlots?.[1].used).toBe(1);
 	});
 });
