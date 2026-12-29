@@ -5,6 +5,7 @@ import type {
 	CurrencyKey,
 	TextFieldKey,
 } from "@/types/commands";
+import type { Armor, Item } from "@/types/item";
 
 export class CharacterCommandError extends Error {
 	code: string;
@@ -43,6 +44,23 @@ function assertInteger(
 			`${label} must be an integer >= ${min}`,
 		);
 	}
+}
+
+function isArmorItem(item: Item): item is Armor {
+	return "armorClass" in item && "type" in item && item.type !== "shield";
+}
+
+function hasItem(character: Character, key: string): boolean {
+	return Object.prototype.hasOwnProperty.call(character.equipment, key);
+}
+
+function armorMatches(armor: Armor, item: Item): boolean {
+	return (
+		isArmorItem(item) &&
+		armor.name === item.name &&
+		armor.armorClass === item.armorClass &&
+		armor.type === item.type
+	);
 }
 
 export function applyCharacterCommand(
@@ -300,6 +318,136 @@ export function applyCharacterCommand(
 				...character,
 				[command.field]: [...command.value],
 			};
+		}
+
+		case "addItem": {
+			if (typeof command.name !== "string" || command.name.trim() === "") {
+				throw new CharacterCommandError(
+					"INVALID_ITEM_NAME",
+					"Item name must be a non-empty string",
+				);
+			}
+			if (
+				typeof command.item !== "object" ||
+				command.item === null ||
+				Array.isArray(command.item)
+			) {
+				throw new CharacterCommandError("INVALID_ITEM", "Item must be an object");
+			}
+			const equipment = { ...character.equipment };
+			const incoming = structuredClone(command.item);
+			const existing = equipment[command.name];
+			if (existing === undefined) {
+				equipment[command.name] = incoming;
+				return { ...character, equipment };
+			}
+			if (
+				existing.name === incoming.name &&
+				typeof existing.quantity === "number" &&
+				typeof incoming.quantity === "number"
+			) {
+				equipment[command.name] = {
+					...existing,
+					quantity: existing.quantity + incoming.quantity,
+				};
+				return { ...character, equipment };
+			}
+			// Deterministic collision key: first free `<name><n>` with n starting at 2.
+			let suffix = 2;
+			while (
+				Object.prototype.hasOwnProperty.call(equipment, `${command.name}${suffix}`)
+			) {
+				suffix += 1;
+			}
+			equipment[`${command.name}${suffix}`] = incoming;
+			return { ...character, equipment };
+		}
+
+		case "updateItemQuantity": {
+			assertInteger(
+				command.quantity,
+				1,
+				"INVALID_QUANTITY",
+				"Quantity",
+			);
+			if (!hasItem(character, command.key)) {
+				throw new CharacterCommandError(
+					"ITEM_NOT_FOUND",
+					`Item not found: ${command.key}`,
+				);
+			}
+			return {
+				...character,
+				equipment: {
+					...character.equipment,
+					[command.key]: {
+						...character.equipment[command.key],
+						quantity: command.quantity,
+					},
+				},
+			};
+		}
+
+		case "removeItem": {
+			if (!hasItem(character, command.key)) {
+				throw new CharacterCommandError(
+					"ITEM_NOT_FOUND",
+					`Item not found: ${command.key}`,
+				);
+			}
+			const removed = character.equipment[command.key];
+			const equipment = { ...character.equipment };
+			delete equipment[command.key];
+			const next: Character = { ...character, equipment };
+			if (character.armor && armorMatches(character.armor, removed)) {
+				delete next.armor;
+			}
+			return next;
+		}
+
+		case "setItemEquipped": {
+			if (typeof command.equipped !== "boolean") {
+				throw new CharacterCommandError(
+					"INVALID_EQUIPPED",
+					"Equipped must be a boolean",
+				);
+			}
+			if (!hasItem(character, command.key)) {
+				throw new CharacterCommandError(
+					"ITEM_NOT_FOUND",
+					`Item not found: ${command.key}`,
+				);
+			}
+			const item = character.equipment[command.key];
+			const equipment = { ...character.equipment };
+			if (!isArmorItem(item)) {
+				equipment[command.key] = { ...item, equipped: command.equipped };
+				return { ...character, equipment };
+			}
+			if (command.equipped) {
+				for (const [key, other] of Object.entries(equipment)) {
+					if (
+						key !== command.key &&
+						isArmorItem(other) &&
+						other.equipped
+					) {
+						equipment[key] = { ...other, equipped: false };
+					}
+				}
+				const nextArmor: Armor = { ...structuredClone(item), equipped: true };
+				equipment[command.key] = nextArmor;
+				return {
+					...character,
+					equipment,
+					armor: structuredClone(nextArmor),
+				};
+			}
+			equipment[command.key] = { ...item, equipped: false };
+			const next: Character = { ...character, equipment };
+			if (character.armor && armorMatches(character.armor, item)) {
+				delete next.armor;
+			}
+			return next;
 		}
 
 		default: {

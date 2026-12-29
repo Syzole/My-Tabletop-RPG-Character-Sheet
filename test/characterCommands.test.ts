@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Character } from "@/types/character";
 import type { CharacterCommand } from "@/types/commands";
+import type { Armor, Item } from "@/types/item";
 import { makeCharacter } from "./fixtures";
 import {
 	applyCharacterCommand,
@@ -446,6 +447,342 @@ describe("applyCharacterCommand", () => {
 				field: "bonds",
 				value: ["ok", 3],
 			});
+		});
+	});
+
+	describe("addItem", () => {
+		const rope: Item = {
+			name: "Rope",
+			rarity: "Common",
+			quantity: 1,
+			notes: "50 feet",
+		};
+
+		it("clones the item and stores it under the provided name", () => {
+			const original = makeSheetCharacter();
+			const next = applyCharacterCommand(original, {
+				type: "addItem",
+				name: "Rope",
+				item: rope,
+			});
+
+			expect(next.equipment.Rope).toEqual(rope);
+			expect(next.equipment.Rope).not.toBe(rope);
+			expect(original.equipment).toEqual({});
+
+			rope.notes = "mutated";
+			expect(next.equipment.Rope.notes).toBe("50 feet");
+		});
+
+		it("merges quantity when the same key is stackable", () => {
+			const original = makeSheetCharacter();
+			const first = applyCharacterCommand(original, {
+				type: "addItem",
+				name: "Arrow",
+				item: { name: "Arrow", rarity: "Common", quantity: 10 },
+			});
+			const next = applyCharacterCommand(first, {
+				type: "addItem",
+				name: "Arrow",
+				item: { name: "Arrow", rarity: "Common", quantity: 5 },
+			});
+
+			expect(next.equipment.Arrow.quantity).toBe(15);
+			expect(first.equipment.Arrow.quantity).toBe(10);
+			expect(original.equipment).toEqual({});
+		});
+
+		it("uses deterministic suffixed keys for non-stackable collisions", () => {
+			const original = makeSheetCharacter();
+			const addSword = (name: string): Character =>
+				applyCharacterCommand(original, {
+					type: "addItem",
+					name: "Sword",
+					item: { name, rarity: "Common" },
+				});
+
+			const first = addSword("Shortsword");
+			expect(first.equipment.Sword).toEqual({
+				name: "Shortsword",
+				rarity: "Common",
+			});
+
+			const second = applyCharacterCommand(first, {
+				type: "addItem",
+				name: "Sword",
+				item: { name: "Longsword", rarity: "Common" },
+			});
+			expect(second.equipment.Sword2).toEqual({
+				name: "Longsword",
+				rarity: "Common",
+			});
+			expect(second.equipment.Sword.name).toBe("Shortsword");
+
+			const third = applyCharacterCommand(second, {
+				type: "addItem",
+				name: "Sword",
+				item: { name: "Greatsword", rarity: "Common" },
+			});
+			expect(third.equipment.Sword3.name).toBe("Greatsword");
+			expect(Object.keys(third.equipment).sort()).toEqual([
+				"Sword",
+				"Sword2",
+				"Sword3",
+			]);
+		});
+
+		it("suffixes when either existing or added quantity is non-numeric", () => {
+			const original = makeSheetCharacter({
+				equipment: {
+					Torch: { name: "Torch", rarity: "Common" },
+				},
+			});
+			const next = applyCharacterCommand(original, {
+				type: "addItem",
+				name: "Torch",
+				item: { name: "Torch", rarity: "Common", quantity: 3 },
+			});
+
+			expect(next.equipment.Torch2.quantity).toBe(3);
+			expect(next.equipment.Torch.quantity).toBeUndefined();
+		});
+
+		it("rejects an empty item name or non-object item", () => {
+			expectCommandError(
+				makeSheetCharacter(),
+				{ type: "addItem", name: "  ", item: rope },
+				"INVALID_ITEM_NAME",
+			);
+			expectCommandError(
+				makeSheetCharacter(),
+				{ type: "addItem", name: "Rope", item: null },
+				"INVALID_ITEM",
+			);
+		});
+	});
+
+	describe("updateItemQuantity", () => {
+		it("updates quantity without mutating the original", () => {
+			const arrow: Item = { name: "Arrow", rarity: "Common", quantity: 10 };
+			const original = makeSheetCharacter({
+				equipment: { Arrow: arrow },
+			});
+			const snapshot = structuredClone(original);
+			const next = applyCharacterCommand(original, {
+				type: "updateItemQuantity",
+				key: "Arrow",
+				quantity: 4,
+			});
+
+			expect(next.equipment.Arrow.quantity).toBe(4);
+			expect(original).toEqual(snapshot);
+			expect(next.equipment.Arrow).not.toBe(arrow);
+		});
+
+		it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+			"rejects invalid quantity: %s",
+			(quantity) => {
+				expectCommandError(
+					makeSheetCharacter({
+						equipment: { Arrow: { name: "Arrow", rarity: "Common", quantity: 1 } },
+					}),
+					{ type: "updateItemQuantity", key: "Arrow", quantity },
+					"INVALID_QUANTITY",
+				);
+			},
+		);
+
+		it("throws ITEM_NOT_FOUND for an unknown key", () => {
+			expectCommandError(
+				makeSheetCharacter(),
+				{ type: "updateItemQuantity", key: "Missing", quantity: 2 },
+				"ITEM_NOT_FOUND",
+			);
+		});
+	});
+
+	describe("removeItem", () => {
+		it("deletes the item key without mutating the original", () => {
+			const original = makeSheetCharacter({
+				equipment: {
+					Rope: { name: "Rope", rarity: "Common" },
+					Torch: { name: "Torch", rarity: "Common" },
+				},
+			});
+			const snapshot = structuredClone(original);
+			const next = applyCharacterCommand(original, {
+				type: "removeItem",
+				key: "Rope",
+			});
+
+			expect(next.equipment).toEqual({
+				Torch: { name: "Torch", rarity: "Common" },
+			});
+			expect(original).toEqual(snapshot);
+		});
+
+		it("throws ITEM_NOT_FOUND for an unknown key", () => {
+			expectCommandError(
+				makeSheetCharacter(),
+				{ type: "removeItem", key: "Missing" },
+				"ITEM_NOT_FOUND",
+			);
+		});
+
+		it("clears armor when the removed item matches the equipped armor", () => {
+			const chainMail: Armor = {
+				name: "Chain Mail",
+				rarity: "Common",
+				armorClass: 16,
+				type: "heavy",
+			};
+			const original = makeSheetCharacter({
+				equipment: { "Chain Mail": { ...chainMail, equipped: true } },
+				armor: { ...chainMail, equipped: true },
+			});
+			const next = applyCharacterCommand(original, {
+				type: "removeItem",
+				key: "Chain Mail",
+			});
+
+			expect(next.equipment).toEqual({});
+			expect(next.armor).toBeUndefined();
+		});
+
+		it("keeps armor when removing a different item", () => {
+			const chainMail: Armor = {
+				name: "Chain Mail",
+				rarity: "Common",
+				armorClass: 16,
+				type: "heavy",
+			};
+			const armor = { ...chainMail, equipped: true };
+			const original = makeSheetCharacter({
+				equipment: {
+					"Chain Mail": armor,
+					Rope: { name: "Rope", rarity: "Common" },
+				},
+				armor,
+			});
+			const next = applyCharacterCommand(original, {
+				type: "removeItem",
+				key: "Rope",
+			});
+
+			expect(next.armor).toEqual(armor);
+		});
+	});
+
+	describe("setItemEquipped", () => {
+		const chainMail: Armor = {
+			name: "Chain Mail",
+			rarity: "Common",
+			armorClass: 16,
+			type: "heavy",
+		};
+		const leather: Armor = {
+			name: "Leather",
+			rarity: "Common",
+			armorClass: 11,
+			type: "light",
+		};
+		const shield: Item = {
+			name: "Shield",
+			rarity: "Common",
+			equipped: true,
+			acBonus: 2,
+		} as Item;
+
+		it("equips armor, copies it to armor, and unequips other armor but not shields", () => {
+			const original = makeSheetCharacter({
+				equipment: {
+					Leather: { ...leather, equipped: true },
+					"Chain Mail": { ...chainMail, equipped: false },
+					Shield: shield,
+				},
+				armor: { ...leather, equipped: true },
+			});
+			const snapshot = structuredClone(original);
+			const next = applyCharacterCommand(original, {
+				type: "setItemEquipped",
+				key: "Chain Mail",
+				equipped: true,
+			});
+
+			expect(next.equipment["Chain Mail"].equipped).toBe(true);
+			expect(next.equipment.Leather.equipped).toBe(false);
+			expect(next.equipment.Shield.equipped).toBe(true);
+			expect(next.armor).toEqual({ ...chainMail, equipped: true });
+			expect(next.armor).not.toBe(original.equipment["Chain Mail"]);
+			expect(original).toEqual(snapshot);
+		});
+
+		it("unequipping matching armor clears armor", () => {
+			const original = makeSheetCharacter({
+				equipment: { "Chain Mail": { ...chainMail, equipped: true } },
+				armor: { ...chainMail, equipped: true },
+			});
+			const next = applyCharacterCommand(original, {
+				type: "setItemEquipped",
+				key: "Chain Mail",
+				equipped: false,
+			});
+
+			expect(next.equipment["Chain Mail"].equipped).toBe(false);
+			expect(next.armor).toBeUndefined();
+		});
+
+		it("unequipping a different armor keeps worn armor", () => {
+			const armor = { ...chainMail, equipped: true };
+			const original = makeSheetCharacter({
+				equipment: {
+					"Chain Mail": armor,
+					Leather: { ...leather, equipped: false },
+				},
+				armor,
+			});
+			const next = applyCharacterCommand(original, {
+				type: "setItemEquipped",
+				key: "Leather",
+				equipped: false,
+			});
+
+			expect(next.equipment.Leather.equipped).toBe(false);
+			expect(next.armor).toEqual(armor);
+		});
+
+		it("toggles non-armor items without touching armor", () => {
+			const armor = { ...chainMail, equipped: true };
+			const sword: Item = {
+				name: "Sword",
+				rarity: "Common",
+				equipped: false,
+			};
+			const original = makeSheetCharacter({
+				equipment: {
+					"Chain Mail": armor,
+					Sword: sword,
+				},
+				armor,
+			});
+			const next = applyCharacterCommand(original, {
+				type: "setItemEquipped",
+				key: "Sword",
+				equipped: true,
+			});
+
+			expect(next.equipment.Sword.equipped).toBe(true);
+			expect(next.equipment["Chain Mail"].equipped).toBe(true);
+			expect(next.armor).toEqual(armor);
+			expect(original.equipment.Sword.equipped).toBe(false);
+		});
+
+		it("throws ITEM_NOT_FOUND for an unknown key", () => {
+			expectCommandError(
+				makeSheetCharacter(),
+				{ type: "setItemEquipped", key: "Missing", equipped: true },
+				"ITEM_NOT_FOUND",
+			);
 		});
 	});
 
