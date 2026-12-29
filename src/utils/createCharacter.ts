@@ -15,6 +15,7 @@ import { species as SPECIES_DATA } from "@/private-assets/data/species";
 import type { Background } from "@/types/background";
 import type { CharacterClass, ChoiceItem, ChoiceOption } from "@/types/class";
 import type { Character } from "@/types/character";
+import type { Feature } from "@/types/feature";
 import type { Item } from "@/types/item";
 import type { Proficiencies } from "@/types/proficiencies";
 import { defaultSavingThrows } from "@/types/savingThrows";
@@ -22,15 +23,8 @@ import { defaultSkills, type SkillName } from "@/types/skills";
 import { defaultStats, type Stats } from "@/types/stats";
 import { resolveSpecies } from "@/utils/species";
 import { getModifier } from "@/utils/stats";
+import { getClassHitDie } from "@/utils/classRules";
 import { copyUnlockedClassFeatures } from "@/constants/featureSources";
-
-/** Minimal hit-die values by class display name — extend when you add classes. */
-const DEFAULT_HIT_DIE: Partial<Record<string, number>> = {
-  Rogue: 8,
-  Sorcerer: 6,
-  Warlock: 8,
-  Fighter: 10,
-};
 
 export type HpMode = "average" | "manual";
 
@@ -94,7 +88,7 @@ function cloneItem<T>(value: T): T {
   return value;
 }
 
-function resolveBackground(
+export function resolveBackground(
   backgroundKey: BackgroundSelectionKey,
   customName?: string,
 ): Background {
@@ -281,6 +275,24 @@ export function createCharacter(input: CreateCharacterInput): Character {
       },
     );
   }
+  for (const skill of background.proficiencies.skills) {
+    if (
+      skills[skill] &&
+      skills[skill].proficient !== "proficient" &&
+      skills[skill].proficient !== "expertise"
+    ) {
+      skills[skill] = { ...skills[skill], proficient: "proficient" };
+    }
+  }
+
+  const backgroundFeatures: Record<string, Feature> = {};
+  for (const feature of Object.values(background.features ?? {})) {
+    backgroundFeatures[feature.name] = cloneItem(feature);
+  }
+  if (background.feat) {
+    backgroundFeatures[background.feat.name] = cloneItem(background.feat);
+  }
+
   const fallbackName =
     SPECIES_DATA["Human"] !== undefined
       ? "Human"
@@ -295,7 +307,7 @@ export function createCharacter(input: CreateCharacterInput): Character {
     throw new Error("No species data available to create a character.");
   }
 
-  const hitDie = DEFAULT_HIT_DIE[classDisplayName] ?? 8;
+  const hitDie = getClassHitDie(classDisplayName);
   const hp = calculateHitPoints(
     hitDie,
     level,
@@ -380,6 +392,6 @@ export function createCharacter(input: CreateCharacterInput): Character {
       cantrips: input.selectedCantrips,
       leveled: input.selectedSpells,
     }),
-    backgroundFeatures: {},
+    backgroundFeatures,
   };
 }
