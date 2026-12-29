@@ -86,3 +86,27 @@ export function calculateAttackBonus(
 
   return bonus;
 }
+
+export function calculateWeaponDamageBonus(
+  weapon: Weapon,
+  character: Character,
+): number {
+  const dexBonus = getModifier(character.baseStats.dexterity);
+  const strBonus = getModifier(character.baseStats.strength);
+  let bonus = 0;
+
+  if (weapon.attackType === "melee") {
+    if (weapon.properties?.has(WeaponProperties.Finesse)) {
+      bonus += Math.max(dexBonus, strBonus);
+    } else {
+      bonus += strBonus;
+    }
+  }
+
+  if (weapon.attackType === "ranged") {
+    bonus += dexBonus;
+  }
+
+  bonus += weapon.damage.fixedValue ?? 0;
+  return bonus;
+}
