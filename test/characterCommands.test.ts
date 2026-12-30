@@ -1162,3 +1162,62 @@ describe("applyCharacterCommand", () => {
 		expect(next.skills).toBe(original.skills);
 	});
 });
+
+describe("levelUp command", () => {
+	it("levels up the primary class without mutating the input", () => {
+		const original = makeSheetCharacter({
+			level: 1,
+			classes: [{ class: "Rogue", level: 1 }],
+			hitPoints: { current: 10, max: 10, temporary: 0 },
+			hitDice: { d8: { total: 1, used: 0 } },
+		});
+		const snapshot = structuredClone(original);
+		const next = applyCharacterCommand(original, {
+			type: "levelUp",
+			decisions: { hp: { mode: "average" } },
+		});
+
+		expect(next.level).toBe(2);
+		expect(next.classes[0].level).toBe(2);
+		expect(next.hitPoints.max).toBe(15);
+		expect(next.hitDice.d8.total).toBe(2);
+		expect(original).toEqual(snapshot);
+	});
+
+	it("rejects non-object decisions with INVALID_LEVEL_UP", () => {
+		const original = makeSheetCharacter({
+			classes: [{ class: "Rogue", level: 1 }],
+		});
+		expectCommandError(
+			original,
+			{ type: "levelUp", decisions: null },
+			"INVALID_LEVEL_UP",
+		);
+		expectCommandError(
+			original,
+			{ type: "levelUp", decisions: [] },
+			"INVALID_LEVEL_UP",
+		);
+		expectCommandError(
+			original,
+			{ type: "levelUp", decisions: "average" },
+			"INVALID_LEVEL_UP",
+		);
+	});
+
+	it("wraps level-up rule errors with INVALID_LEVEL_UP", () => {
+		const original = makeSheetCharacter({ classes: [] });
+		let thrown: unknown;
+		try {
+			applyCharacterCommand(original, {
+				type: "levelUp",
+				decisions: { hp: { mode: "average" } },
+			});
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(CharacterCommandError);
+		expect((thrown as CharacterCommandError).code).toBe("INVALID_LEVEL_UP");
+		expect((thrown as Error).message).toBe("Character has no class");
+	});
+});

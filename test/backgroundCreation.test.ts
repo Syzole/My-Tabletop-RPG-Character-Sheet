@@ -3,6 +3,7 @@ import { createCharacter } from "../src/utils/createCharacter";
 import { getClassHitDie } from "../src/utils/classRules";
 import type { Character } from "../src/types/character";
 import { SkillName } from "../src/types/skills";
+import { BACKGROUND_OPTIONS } from "@/constants/backgrounds";
 
 describe("background creation application", () => {
 	const baseInput = {
@@ -70,5 +71,15 @@ describe("background creation application", () => {
 		});
 		// Sage grants Arcana proficiency
 		expect(char.skills.arcana.proficient).toBe("proficient");
+	});
+
+	it("resolves every offered background option at creation", () => {
+		for (const option of BACKGROUND_OPTIONS) {
+			const char = createCharacter({
+				...baseInput,
+				backgroundKey: option.key,
+			});
+			expect(char.background.name).toBe(option.label);
+		}
 	});
 });

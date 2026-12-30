@@ -8,6 +8,9 @@ import {
 	calculateSpellAttackBonus,
 	calculateSpellSaveDC,
 	castSpell,
+	formatSpellEffect,
+	formatSpellHitOrDC,
+	formatSpellRange,
 	restoreLeveledSpellSlot,
 	restorePactSpellSlot,
 } from "@/utils/spell";
@@ -158,5 +161,57 @@ describe("slot restoration", () => {
 		expect(character.spellcasting?.pactSlots?.used).toBe(1);
 
 		expect(restorePactSpellSlot(slotsCharacter())).toBeNull();
+	});
+});
+
+describe("spell display formatting", () => {
+	const withRange = (distance: Record<string, unknown>) =>
+		({ range: { distance } }) as unknown as Spell;
+
+	it("formats spell ranges", () => {
+		expect(formatSpellRange(withRange({ type: "feet", amount: 30 }))).toBe("30 ft");
+		expect(formatSpellRange(withRange({ type: "feet" }))).toBe("ft");
+		expect(formatSpellRange(withRange({ type: "touch" }))).toBe("Touch");
+		expect(formatSpellRange(withRange({ type: "self" }))).toBe("Self");
+		expect(formatSpellRange(withRange({ type: "sight" }))).toBe("Sight");
+		expect(formatSpellRange(withRange({ type: "unlimited" }))).toBe("Unlimited");
+		expect(formatSpellRange(withRange({ type: "miles", amount: 1 }))).toBe("1 mi");
+		expect(formatSpellRange(withRange({ type: "miles" }))).toBe("miles");
+		expect(formatSpellRange(withRange({ type: "custom" }))).toBe("Special");
+		expect(formatSpellRange(withRange({ type: "special" }))).toBe("Special");
+	});
+
+	it("formats spell hit bonuses, save DCs, and missing values", () => {
+		const attack = { isAttackRoll: "ranged" } as Spell;
+		const save = { saveAbility: "wisdom" } as Spell;
+		const character = slotsCharacter();
+		const zeroBonus = {
+			...character,
+			baseStats: { ...character.baseStats, charisma: 6 },
+		};
+		const negativeBonus = {
+			...character,
+			baseStats: { ...character.baseStats, charisma: 4 },
+		};
+
+		expect(formatSpellHitOrDC(character, "Fire Bolt", attack)).toBe("+5");
+		expect(formatSpellHitOrDC(zeroBonus, "Fire Bolt", attack)).toBe("0");
+		expect(formatSpellHitOrDC(negativeBonus, "Fire Bolt", attack)).toBe("-1");
+		expect(formatSpellHitOrDC(character, "Fire Bolt", save)).toBe("WIS 13");
+		expect(formatSpellHitOrDC(character, "Fire Bolt", {} as Spell)).toBe("—");
+	});
+
+	it("formats spell damage and missing damage", () => {
+		expect(
+			formatSpellEffect({
+				damage: { diceCount: 1, diceValue: 10, type: "fire" },
+			} as Spell),
+		).toBe("1d10 Fire");
+		expect(
+			formatSpellEffect({
+				damage: { diceCount: 2, diceValue: 6 },
+			} as Spell),
+		).toBe("2d6");
+		expect(formatSpellEffect({} as Spell)).toBe("—");
 	});
 });
