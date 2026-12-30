@@ -1,20 +1,28 @@
 import { Character } from "@/types/character";
-import { Weapon } from "@/types/item";
+import { isWeapon, Weapon } from "@/types/item";
 import { useMemo, useState } from "react";
-import { Feature } from "@/types/feature";
+import { Feature, featureType, isFeature } from "@/types/feature";
 import { calculateAttackBonus } from "@/utils/character";
 import { capitalizeFirstLetter, formatPropertyKey } from "@/utils/text";
 import useCharacterStore from "@/stores/CharacterStore";
 import useFocusStore from "@/stores/FocusStore";
-import { featureType } from "@/types/feature";
-import { CharacterSpellEntry } from "@/types/spellcasting";
-import { castingTimeType, Spell } from "@/types/spell";
-import { calculateSpellAttackBonus, calculateSpellSaveDC } from "@/utils/spell";
-import { statName } from "@/types/stats";
+import { CharacterSpellEntry, isSpellEntry } from "@/types/spellcasting";
+import { castingTimeType } from "@/types/spell";
+import {
+    formatSpellEffect,
+    formatSpellHitOrDC,
+    formatSpellRange,
+} from "@/utils/spellDisplay";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
 
 const tabs = [ "All", "Attack", "Action", "Bonus Action", "Reaction", "Other" ];
+
+type ActionRow = [ string, Feature | Weapon | CharacterSpellEntry ];
+
+function entriesOf<T>(map: Map<string, T>): Array<[ string, T ]> {
+    return Array.from(map.entries());
+}
 
 
 export default function ActionBox({ classname }: { classname?: string }) {
@@ -38,44 +46,17 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
         [ character ],
     );
 
-    const actionMap = useMemo(() => {
-        const map = new Map<string, Feature>();
+    const featureMaps = useMemo(() => {
+        const maps: Record<string, Map<string, Feature>> = {
+            [featureType.Action]: new Map(),
+            [featureType.BonusAction]: new Map(),
+            [featureType.Reaction]: new Map(),
+            [featureType.Other]: new Map(),
+        };
         Object.entries(unlockedFeatures).forEach(([ name, feature ]) => {
-            if (feature.type === featureType.Action) {
-                map.set(name, feature);
-            }
+            maps[ feature.type ]?.set(name, feature);
         });
-        return map;
-    }, [ unlockedFeatures ]);
-
-    const bonusActionMap = useMemo(() => {
-        const map = new Map<string, Feature>();
-        Object.entries(unlockedFeatures).forEach(([ name, feature ]) => {
-            if (feature.type === featureType.BonusAction) {
-                map.set(name, feature);
-            }
-        });
-        return map;
-    }, [ unlockedFeatures ]);
-
-    const reactionMap = useMemo(() => {
-        const map = new Map<string, Feature>();
-        Object.entries(unlockedFeatures).forEach(([ name, feature ]) => {
-            if (feature.type === featureType.Reaction) {
-                map.set(name, feature);
-            }
-        });
-        return map;
-    }, [ unlockedFeatures ]);
-
-    const otherMap = useMemo(() => {
-        const map = new Map<string, Feature>();
-        Object.entries(unlockedFeatures).forEach(([ name, feature ]) => {
-            if (feature.type === featureType.Other) {
-                map.set(name, feature);
-            }
-        });
-        return map;
+        return maps;
     }, [ unlockedFeatures ]);
 
     const weaponMap = useMemo(() => {
@@ -96,81 +77,57 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
         return map;
     }, [ character.spellcasting?.spells ]);
 
-    const actionSpellMap = useMemo(() => {
-        const map = new Map<string, CharacterSpellEntry>();
+    const spellGroups = useMemo(() => {
+        const groups: Record<string, Map<string, CharacterSpellEntry>> = {
+            [castingTimeType.Action]: new Map(),
+            [castingTimeType.BonusAction]: new Map(),
+            [castingTimeType.Reaction]: new Map(),
+            other: new Map(),
+        };
         spellMap.forEach((entry, name) => {
-            if (entry.spell.castingTime.type === castingTimeType.Action) {
-                map.set(name, entry);
-            }
+            const type = entry.spell.castingTime.type;
+            const key =
+                type === castingTimeType.Action ||
+                type === castingTimeType.BonusAction ||
+                type === castingTimeType.Reaction
+                    ? type
+                    : "other";
+            groups[ key ].set(name, entry);
         });
-        return map;
-    }, [ spellMap ]);
-
-    const bonusActionSpellMap = useMemo(() => {
-        const map = new Map<string, CharacterSpellEntry>();
-        spellMap.forEach((entry, name) => {
-            if (entry.spell.castingTime.type === castingTimeType.BonusAction) {
-                map.set(name, entry);
-            }
-        });
-        return map;
-    }, [ spellMap ]);
-
-    const reactionSpellMap = useMemo(() => {
-        const map = new Map<string, CharacterSpellEntry>();
-        spellMap.forEach((entry, name) => {
-            if (entry.spell.castingTime.type === castingTimeType.Reaction) {
-                map.set(name, entry);
-            }
-        });
-        return map;
-    }, [ spellMap ]);
-
-    const otherSpellMap = useMemo(() => {
-        const map = new Map<string, CharacterSpellEntry>();
-        spellMap.forEach((entry, name) => {
-            if (
-                entry.spell.castingTime.type !== castingTimeType.Action &&
-                entry.spell.castingTime.type !== castingTimeType.BonusAction &&
-                entry.spell.castingTime.type !== castingTimeType.Reaction
-            ) {
-                map.set(name, entry);
-            }
-        });
-        return map;
+        return groups;
     }, [ spellMap ]);
 
     const filteredArray = useMemo(() => {
-        const filterMap: Record<string, Array<[ string, Feature | Weapon | CharacterSpellEntry ]>> = {
+        const filterMap: Record<string, ActionRow[]> = {
             "All": [
-                ...Array.from(weaponMap.entries()),
-                ...Array.from(actionMap.entries()),
-                ...Array.from(bonusActionMap.entries()),
-                ...Array.from(reactionMap.entries()),
-                ...Array.from(otherMap.entries()),
-                ...Array.from(spellMap.entries())
+                ...entriesOf(weaponMap),
+                ...entriesOf(featureMaps[ featureType.Action ]),
+                ...entriesOf(featureMaps[ featureType.BonusAction ]),
+                ...entriesOf(featureMaps[ featureType.Reaction ]),
+                ...entriesOf(featureMaps[ featureType.Other ]),
+                ...entriesOf(spellMap),
             ],
-            "Attack": Array.from(weaponMap.entries()),
+            "Attack": entriesOf(weaponMap),
             "Action": [
-                ...Array.from(actionMap.entries()),
-                ...Array.from(weaponMap.entries()),
-                ...Array.from(actionSpellMap.entries())
+                ...entriesOf(featureMaps[ featureType.Action ]),
+                ...entriesOf(weaponMap),
+                ...entriesOf(spellGroups[ castingTimeType.Action ]),
             ],
             "Bonus Action": [
-                ...Array.from(bonusActionMap.entries()),
-                ...Array.from(bonusActionSpellMap.entries())
+                ...entriesOf(featureMaps[ featureType.BonusAction ]),
+                ...entriesOf(spellGroups[ castingTimeType.BonusAction ]),
             ],
             "Reaction": [
-                ...Array.from(reactionMap.entries()),
-                ...Array.from(reactionSpellMap.entries())
+                ...entriesOf(featureMaps[ featureType.Reaction ]),
+                ...entriesOf(spellGroups[ castingTimeType.Reaction ]),
             ],
             "Other": [
-                ...Array.from(otherMap.entries()),
-                ...Array.from(otherSpellMap.entries())
+                ...entriesOf(featureMaps[ featureType.Other ]),
+                ...entriesOf(spellGroups.other),
             ],
         };
         return filterMap[ activeTab ] || [];
-    }, [ activeTab, weaponMap, actionMap, bonusActionMap, reactionMap, otherMap, spellMap, actionSpellMap, bonusActionSpellMap, reactionSpellMap, otherSpellMap ]);
+    }, [ activeTab, weaponMap, featureMaps, spellMap, spellGroups ]);
 
 
     //console.log("Attack Array:", attackArray);
@@ -214,70 +171,6 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
         </div>
     );
 }
-
-function isWeapon(item: unknown): item is Weapon {
-    return typeof item === "object" && item !== null && "damage" in item && "weaponType" in item;
-}
-
-function isFeature(item: unknown): item is Feature {
-    return typeof item === "object" && item !== null && "type" in item && !("weaponType" in item);
-}
-
-function isSpellEntry(item: unknown): item is CharacterSpellEntry {
-    return typeof item === "object" && item !== null && "spell" in item && "ability" in item;
-}
-
-function formatSpellRange(spell: Spell): string {
-    const { distance } = spell.range;
-    switch (distance.type) {
-        case "feet":
-            return distance.amount != null ? `${distance.amount} ft` : "ft";
-        case "touch":
-            return "Touch";
-        case "self":
-            return "Self";
-        case "sight":
-            return "Sight";
-        case "unlimited":
-            return "Unlimited";
-        case "miles":
-            return distance.amount != null ? `${distance.amount} mi` : "miles";
-        case "custom":
-            return "Special";
-        default:
-            return capitalizeFirstLetter(distance.type);
-    }
-}
-
-function formatSaveAbility(saveAbility: statName): string {
-    const saveAbilities: Record<statName, string> = {
-        [statName.Strength]: "STR",
-        [statName.Dexterity]: "DEX",
-        [statName.Constitution]: "CON",
-        [statName.Intelligence]: "INT",
-        [statName.Wisdom]: "WIS",
-        [statName.Charisma]: "CHA",
-    };
-    return saveAbilities[ saveAbility ];
-}
-
-function formatSpellHitOrDC(character: Character, spellName: string, spell: Spell): string {
-    if (spell.isAttackRoll === "ranged" || spell.isAttackRoll === "melee") {
-        const bonus = calculateSpellAttackBonus(character, spellName);
-        return bonus > 0 ? `+${bonus}` : bonus.toString();
-    }
-    if (spell.saveAbility) {
-        return `${formatSaveAbility(spell.saveAbility)} ${calculateSpellSaveDC(character, spellName)}`;
-    }
-    return "—";
-}
-
-function formatSpellEffect(spell: Spell): string {
-    if (!spell.damage) return "—";
-    const typeText = spell.damage.type ? ` ${capitalizeFirstLetter(spell.damage.type)}` : "";
-    return `${spell.damage.diceCount}d${spell.damage.diceValue}${typeText}`;
-}
-
 
 function ActionTableRow({ name, target, character }: { name: string; target: Weapon | Feature | CharacterSpellEntry; character: Character }) {
     const { setFocusItem } = useFocusStore();

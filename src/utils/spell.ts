@@ -14,8 +14,41 @@ function withSpellcasting(character: Character, spellcasting: CharacterSpellcast
 	return { ...character, spellcasting };
 }
 
-function allowsSlotCasting(entry: CharacterSpellEntry): boolean {
+export function allowsSlotCasting(entry: CharacterSpellEntry): boolean {
 	return !entry.freeCasts || entry.freeCasts.canUseSlotsAfterFreeCasts === true;
+}
+
+export function canConsumeFreeCast(entry: CharacterSpellEntry): boolean {
+	const free = entry.freeCasts;
+	return !!free && free.used < free.max;
+}
+
+export function canConsumeSlot(
+	spellcasting: CharacterSpellcasting,
+	castSlotLevel: number,
+	entry: CharacterSpellEntry,
+): boolean {
+	if (entry.spell.level === SpellLevel.Cantrip) return true;
+	if (!allowsSlotCasting(entry)) return false;
+	const pool = spellcasting.leveledSlots?.[castSlotLevel];
+	return !!(pool && pool.used < pool.max);
+}
+
+// Pact slots are only valid in the tier that matches pact.slotLevel.
+export function canConsumePactSlot(
+	spellcasting: CharacterSpellcasting,
+	entry: CharacterSpellEntry,
+	castSlotLevel: number,
+): boolean {
+	if (entry.spell.level === SpellLevel.Cantrip) return true;
+	if (!allowsSlotCasting(entry)) return false;
+	const pact = spellcasting.pactSlots;
+	return !!(
+		pact &&
+		pact.used < pact.max &&
+		pact.slotLevel === castSlotLevel &&
+		entry.spell.level <= pact.slotLevel
+	);
 }
 
 /**
@@ -52,7 +85,7 @@ export function castSpell(
 
 	if (method === "free") {
 		const freeCasts = spellEntry.freeCasts;
-		if (!freeCasts || freeCasts.used >= freeCasts.max) {
+		if (!freeCasts || !canConsumeFreeCast(spellEntry)) {
 			console.error(`Spell ${spellName} has no free casts left`);
 			return null;
 		}
@@ -75,16 +108,8 @@ export function castSpell(
 
 	if (method === "pact") {
 		const pactSlots = spellcasting.pactSlots;
-		if (!pactSlots) {
-			console.error(`Spell ${spellName} has no pact slots`);
-			return null;
-		}
-		if (castLevel !== pactSlots.slotLevel) {
-			console.error(`Spell ${spellName} must use pact slot level ${pactSlots.slotLevel}`);
-			return null;
-		}
-		if (pactSlots.used >= pactSlots.max) {
-			console.error(`Spell ${spellName} has no pact slots left`);
+		if (!pactSlots || !canConsumePactSlot(spellcasting, spellEntry, castLevel)) {
+			console.error(`Spell ${spellName} has no usable pact slots`);
 			return null;
 		}
 		return withSpellcasting(character, {
@@ -93,15 +118,16 @@ export function castSpell(
 		});
 	}
 
-	const spellSlot = spellcasting.leveledSlots?.[castLevel];
-	if (!spellSlot || spellSlot.used >= spellSlot.max) {
+	const leveledSlots = spellcasting.leveledSlots;
+	const spellSlot = leveledSlots?.[castLevel];
+	if (!spellSlot || !canConsumeSlot(spellcasting, castLevel, spellEntry)) {
 		console.error(`Spell ${spellName} has no spell slots left at level ${castLevel}`);
 		return null;
 	}
 	return withSpellcasting(character, {
 		...spellcasting,
 		leveledSlots: {
-			...spellcasting.leveledSlots,
+			...leveledSlots,
 			[castLevel]: { ...spellSlot, used: spellSlot.used + 1 },
 		},
 	});

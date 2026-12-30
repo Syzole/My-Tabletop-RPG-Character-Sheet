@@ -1,13 +1,9 @@
 import { useState } from "react";
-import { Item, ItemType, Armor } from "@/types/item";
+import { Item, ItemType, isArmor } from "@/types/item";
 import useCharacterStore from "@/stores/CharacterStore";
 import NewItemForm from "@/components/charBox/newItemForm";
 import ItemPicker from "@/components/charBox/itemPicker";
 import useFocusStore from "@/stores/FocusStore";
-
-function isArmorItem(item: Item): item is Armor {
-    return "armorClass" in item && "type" in item && item.type !== "shield";
-}
 
 export default function InventoryBox() {
     const { character, updateCharacterField } = useCharacterStore();
@@ -82,7 +78,7 @@ export default function InventoryBox() {
                                             className="checkbox"
                                             checked={ !!item.equipped }
                                             onChange={ () => {
-                                                if (isArmorItem(item)) {
+                                                if (isArmor(item)) {
                                                     if (!item.equipped) {
                                                         // Equipping this armor - unequip all other armors first
                                                         const updatedEquipment = { ...character.equipment };
@@ -90,7 +86,7 @@ export default function InventoryBox() {
                                                         // Unequip all other armors in equipment
                                                         Object.keys(updatedEquipment).forEach(key => {
                                                             const eqItem = updatedEquipment[ key ];
-                                                            if (isArmorItem(eqItem) && eqItem.equipped) {
+                                                            if (isArmor(eqItem) && eqItem.equipped) {
                                                                 updatedEquipment[ key ] = { ...eqItem, equipped: false };
                                                             }
                                                         });

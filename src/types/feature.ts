@@ -59,6 +59,15 @@ export const featureType = {
 
 export type featureType = (typeof featureType)[keyof typeof featureType];
 
+export function isFeature(value: unknown): value is Feature {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"type" in value &&
+		Object.values(featureType).includes(value.type as featureType)
+	);
+}
+
 export const rechargeType = {
     Short: "Short",
     Long: "Long",

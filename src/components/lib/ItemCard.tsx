@@ -2,38 +2,17 @@
 
 import React from "react";
 import {
-    Item, Weapon, Armor, Shield, Consumable, Tool, Container, WondrousItem, getItemType
+    Item, getItemType, isWeapon, isArmor, isShield, isConsumable, isTool, isContainer, isWondrousItem
 } from "@/types/item";
+import { formatPropertyKey } from "@/utils/text";
 import useFocusStore from "@/stores/FocusStore";
 
 // Keys to hide from properties list
 const keysWeDontWantToDisplay = [ "weaponCategory", "containedItems" ];
 
-// Format property keys nicely
-export function formatPropertyKey(key: string): string {
-    if (key === "ac") return "AC";
-    if (key === "dmg1") return "Damage";
-    if (key === "dmg2") return "Damage (2 handed)";
-    return key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, str => str.toUpperCase());
-}
-
-
-
 const ItemCard: React.FC = () => {
     const { focusItem, focusKey } = useFocusStore();
     const item = focusItem as Item | null;
-
-    const itemType = getItemType(item!);
-
-    // Type guards
-    const isWeapon = (item: Item): item is Weapon => itemType === "weapon" && "damage" in item;
-    const isArmor = (item: Item): item is Armor => itemType === "armor" && "armorClass" in item;
-    const isShield = (item: Item): item is Shield => itemType === "shield" && "acBonus" in item;
-    const isConsumable = (item: Item): item is Consumable => itemType === "consumable" && "effect" in item && "uses" in item;
-    const isTool = (item: Item): item is Tool => itemType === "tool" && "toolType" in item;
-    const isContainer = (item: Item): item is Container => itemType === "container" && "capacity" in item;
-    const isWondrous = (item: Item): item is WondrousItem => itemType === "wondrous" && "abilities" in item;
-    const isItem = (item: Item): item is Item => itemType === "item" && !isWeapon(item) && !isArmor(item) && !isShield(item) && !isConsumable(item) && !isTool(item) && !isContainer(item) && !isWondrous(item);
 
     if (!item) return (
         <div className="w-64 bg-base-100 p-4 rounded-lg shadow-lg z-10">
@@ -149,7 +128,7 @@ const ItemCard: React.FC = () => {
                 </div>
             ) }
 
-            { isWondrous(item) && item.abilities && (
+            { isWondrousItem(item) && item.abilities && (
                 <div className="text-sm text-base-content mt-2">
                     <h4 className="text-primary font-semibold">Abilities</h4>
                     <ul>
@@ -162,7 +141,7 @@ const ItemCard: React.FC = () => {
                 </div>
             ) }
 
-            { isItem(item) && item.description && item.description.length > 0 && (
+            { getItemType(item) === "item" && item.description && item.description.length > 0 && (
                 <div className="text-sm text-base-content mt-2">
                     <h4 className="text-primary font-semibold">Description</h4>
                     <p>{ item.description }</p>

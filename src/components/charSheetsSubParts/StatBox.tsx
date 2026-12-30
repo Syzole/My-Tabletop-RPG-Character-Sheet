@@ -1,4 +1,5 @@
 import React from "react";
+import { getModifier } from "@/utils/stats";
 
 function StatBox(props: { classes?: string; defaultValue: string | number | readonly string[] | undefined; label: React.ReactNode; readonly hint?: React.ReactNode; name: string }) {
 	let classes = "d-and-d-statbox";
@@ -8,7 +9,7 @@ function StatBox(props: { classes?: string; defaultValue: string | number | read
 
 	let modifier: string = "";
 	if (props.defaultValue && !isNaN(Number(props.defaultValue))) {
-		const modifierNum = Math.floor((Number(props.defaultValue) - 10) / 2);
+		const modifierNum = getModifier(Number(props.defaultValue));
 		if (modifierNum > 0) {
 			modifier = "+" + modifierNum;
 		} else {

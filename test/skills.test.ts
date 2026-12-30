@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { makeCharacter } from "./fixtures";
 import { defaultSkills } from "@/types/skills";
-import { calculateSkillModifier, camelCaseToTitleCase } from "@/utils/skills";
+import { calculateSkillModifier } from "@/utils/skills";
+import { camelCaseToTitleCase } from "@/utils/text";
 
 function characterWith(
 	proficient: "none" | "proficient" | "expertise" | "halfProficient",

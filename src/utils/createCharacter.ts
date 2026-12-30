@@ -1,7 +1,6 @@
 import {
   CUSTOM_BACKGROUND_KEY,
   getBackgroundLabel,
-  getBackgroundStartingEquipment,
   type BackgroundSelectionKey,
 } from "@/constants/backgrounds";
 import {
@@ -15,6 +14,7 @@ import { species as SPECIES_DATA } from "@/private-assets/data/species";
 import type { Background } from "@/types/background";
 import type { CharacterClass, ChoiceItem, ChoiceOption } from "@/types/class";
 import type { Character } from "@/types/character";
+import type { Feature } from "@/types/feature";
 import type { Item } from "@/types/item";
 import type { Proficiencies } from "@/types/proficiencies";
 import { defaultSavingThrows } from "@/types/savingThrows";
@@ -23,14 +23,7 @@ import { defaultStats, type Stats } from "@/types/stats";
 import { resolveSpecies } from "@/utils/species";
 import { getModifier } from "@/utils/stats";
 import { copyUnlockedClassFeatures } from "@/constants/featureSources";
-
-/** Minimal hit-die values by class display name — extend when you add classes. */
-const DEFAULT_HIT_DIE: Partial<Record<string, number>> = {
-  Rogue: 8,
-  Sorcerer: 6,
-  Warlock: 8,
-  Fighter: 10,
-};
+import { getClassHitDie } from "@/utils/classRules";
 
 export type HpMode = "average" | "manual";
 
@@ -216,12 +209,14 @@ export function createCharacter(input: CreateCharacterInput): Character {
   const classStartingInfo = CLASS_STARTING_INFO[classDisplayName];
   const backgroundKey = input.backgroundKey ?? CUSTOM_BACKGROUND_KEY;
   const background = resolveBackground(backgroundKey, input.background);
-  const backgroundEquipment = getBackgroundStartingEquipment(backgroundKey);
   const classes: CharacterClass[] = [
     { class: classDisplayName, subclass, level },
   ];
   const baseStats = getValidatedBaseStats(input.baseStats);
-  const equipment = { ...backgroundEquipment };
+  const equipment: Record<string, Item> = {};
+  for (const [key, choice] of Object.entries(background.startingItems.automatic)) {
+    addChoiceItems(equipment, key, choice);
+  }
   const savingThrows = { ...defaultSavingThrows };
   const skills = Object.fromEntries(
     Object.entries(defaultSkills).map(([skillName, skill]) => [
@@ -281,6 +276,15 @@ export function createCharacter(input: CreateCharacterInput): Character {
       },
     );
   }
+  for (const skill of background.proficiencies.skills) {
+    if (skills[skill]?.proficient === "none") {
+      skills[skill] = { ...skills[skill], proficient: "proficient" };
+    }
+  }
+  for (const tool of background.proficiencies.tools) {
+    if (!tool.startsWith("any")) proficiencies.tools.add(tool);
+  }
+
   const fallbackName =
     SPECIES_DATA["Human"] !== undefined
       ? "Human"
@@ -295,7 +299,7 @@ export function createCharacter(input: CreateCharacterInput): Character {
     throw new Error("No species data available to create a character.");
   }
 
-  const hitDie = DEFAULT_HIT_DIE[classDisplayName] ?? 8;
+  const hitDie = getClassHitDie(classDisplayName);
   const hp = calculateHitPoints(
     hitDie,
     level,
@@ -326,6 +330,16 @@ export function createCharacter(input: CreateCharacterInput): Character {
         }
       }
     }
+  }
+
+  const backgroundFeatures: Record<string, Feature> = {};
+  if (background.features) {
+    for (const [name, feature] of Object.entries(background.features)) {
+      backgroundFeatures[name] = cloneItem(feature);
+    }
+  }
+  if (background.feat) {
+    backgroundFeatures[background.feat.name] = cloneItem(background.feat);
   }
 
   const draconicFeature = features["Draconic Bloodline"];
@@ -380,6 +394,6 @@ export function createCharacter(input: CreateCharacterInput): Character {
       cantrips: input.selectedCantrips,
       leveled: input.selectedSpells,
     }),
-    backgroundFeatures: {},
+    backgroundFeatures,
   };
 }

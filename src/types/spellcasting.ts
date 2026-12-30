@@ -49,3 +49,7 @@ export interface CharacterSpellcasting {
 	leveledSlots?: LeveledSpellSlotPool;
 	pactSlots?: PactMagicSlots;
 }
+
+export function isSpellEntry(value: unknown): value is CharacterSpellEntry {
+	return typeof value === "object" && value !== null && "spell" in value && "ability" in value;
+}

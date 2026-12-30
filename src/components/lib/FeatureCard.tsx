@@ -6,7 +6,7 @@ import useCharacterStore from "@/stores/CharacterStore";
 import { consumeCharge, incrementCharge, recharge } from "@/utils/feature";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
-import { camelCaseToTitleCase } from "@/utils/skills";
+import { camelCaseToTitleCase } from "@/utils/text";
 
 export default function FeatureCard() {
   const { focusKey } = useFocusStore();
@@ -41,7 +41,7 @@ export default function FeatureCard() {
       )}
 
       <p className="text-sm text-base-content">
-        <strong>Type:</strong> {formatFeatureType(feature.type)}
+        <strong>Type:</strong> {camelCaseToTitleCase(feature.type)}
       </p>
 
       {feature.damage && (
@@ -95,6 +95,3 @@ export default function FeatureCard() {
   );
 }
 
-function formatFeatureType(type: string): string {
-  return type.replace(/([a-z])([A-Z])/g, "$1 $2");
-}

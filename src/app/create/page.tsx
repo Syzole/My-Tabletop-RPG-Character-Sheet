@@ -32,7 +32,8 @@ import {
 	type HpMode,
 } from "@/utils/createCharacter";
 import { calculateSavingThrow } from "@/utils/savingThrows";
-import { calculateSkillModifier, camelCaseToTitleCase } from "@/utils/skills";
+import { calculateSkillModifier } from "@/utils/skills";
+import { camelCaseToTitleCase } from "@/utils/text";
 import { getModifier } from "@/utils/stats";
 
 const CLASS_OPTIONS = Object.keys(CLASS_FEATURE_MAP).sort();
@@ -53,10 +54,6 @@ const SAVE_FIELDS = [
 	["charisma", "CHA"],
 ] as const;
 
-function formatChoiceLabel(value: string): string {
-	return value.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (char) => char.toUpperCase());
-}
-
 function formatModifier(value: number): string {
 	return value >= 0 ? `+${value}` : `${value}`;
 }
@@ -64,7 +61,7 @@ function formatModifier(value: number): string {
 function describeChoiceOption(optionName: string, option: ChoiceOption): string {
 	const keys = "grants" in option ? Object.keys(option.grants) : (option.keys ?? []);
 	if (keys.length === 0) return "";
-	return keys.map(formatChoiceLabel).join(", ");
+	return keys.map(camelCaseToTitleCase).join(", ");
 }
 
 function toggleLimitedSelection(
@@ -907,7 +904,7 @@ export default function CreateCharacterPage() {
 																			[index]: optionName,
 																		}))
 																	}
-																	label={formatChoiceLabel(optionName)}
+																	label={camelCaseToTitleCase(optionName)}
 																	description={describeChoiceOption(optionName, option)}
 																/>
 															))}

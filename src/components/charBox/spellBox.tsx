@@ -4,8 +4,9 @@ import useCharacterStore from "@/stores/CharacterStore";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-	calculateSpellAttackBonus,
-	calculateSpellSaveDC,
+	canConsumeFreeCast,
+	canConsumePactSlot,
+	canConsumeSlot,
 	castSpell,
 	CastMethod,
 	restoreLeveledSpellSlot,
@@ -14,8 +15,11 @@ import {
 	takeShortRest,
 } from "@/utils/spell";
 import { castingTimeType, Spell, SpellLevel } from "@/types/spell";
-import { capitalizeFirstLetter } from "@/utils/text";
-import { statName } from "@/types/stats";
+import {
+	formatSpellEffect,
+	formatSpellHitOrDC,
+	formatSpellRange,
+} from "@/utils/spellDisplay";
 
 function ordinalSpellLevel(level: number): string {
 	const ordinals = [ "", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th" ];
@@ -31,54 +35,6 @@ function formatCastingTime(spell: Spell): string {
 		return `${amount} hr`;
 	}
 	return type;
-}
-
-function formatSpellRange(spell: Spell): string {
-	const { distance } = spell.range;
-	switch (distance.type) {
-		case "feet":
-			return distance.amount != null ? `${distance.amount} ft` : "ft";
-		case "touch":
-			return "Touch";
-		case "self":
-			return "Self";
-		case "sight":
-			return "Sight";
-		case "unlimited":
-			return "Unlimited";
-		case "miles":
-			return distance.amount != null ? `${distance.amount} mi` : "miles";
-		case "custom":
-			return "Special";
-		default:
-			return capitalizeFirstLetter(distance.type);
-	}
-}
-
-function formatSaveAbility(saveAbility: statName): string {
-	const saveAbilities: Record<statName, string> = {
-		[statName.Strength]: "STR",
-		[statName.Dexterity]: "DEX",
-		[statName.Constitution]: "CON",
-		[statName.Intelligence]: "INT",
-		[statName.Wisdom]: "WIS",
-		[statName.Charisma]: "CHA",
-	}
-	return saveAbilities[saveAbility];
-}
-
-function formatHitOrDC(character: Character, spell: Spell): string {
-	if (spell.isAttackRoll) return `+ ${calculateSpellAttackBonus(character, spell.name)}`;
-	if (spell.saveAbility) {
-		return `${formatSaveAbility(spell.saveAbility)} ${calculateSpellSaveDC(character, spell.name)}`;
-	}
-	return "—";
-}
-
-function formatSpellEffect(spell: Spell): string {
-	if (!spell.damage) return "—";
-	const t = spell.damage.type ? ` ${capitalizeFirstLetter(spell.damage.type)}` : "";
-	return `${spell.damage.diceCount}d${spell.damage.diceValue}${t}`;
 }
 
 type SpellRow = { spellKey: string; entry: CharacterSpellEntry };
@@ -370,43 +326,6 @@ export default function SpellBox({ classname }: { classname?: string }) {
 	);
 }
 
-function allowsSlotCasting(entry: CharacterSpellEntry): boolean {
-	return !entry.freeCasts || entry.freeCasts.canUseSlotsAfterFreeCasts === true;
-}
-
-function canConsumeFreeCast(entry: CharacterSpellEntry): boolean {
-	const free = entry.freeCasts;
-	return !!free && free.used < free.max;
-}
-
-function canConsumeSlot(
-	spellcasting: CharacterSpellcasting,
-	castSlotLevel: number,
-	entry: CharacterSpellEntry,
-): boolean {
-	if (entry.spell.level === SpellLevel.Cantrip) return true;
-	if (!allowsSlotCasting(entry)) return false;
-	const pool = spellcasting.leveledSlots?.[ castSlotLevel ];
-	return !!(pool && pool.used < pool.max);
-}
-
-// Pact slots are only valid in the tier that matches pact.slotLevel.
-function canConsumePactSlot(
-	spellcasting: CharacterSpellcasting,
-	entry: CharacterSpellEntry,
-	castSlotLevel: number,
-): boolean {
-	if (entry.spell.level === SpellLevel.Cantrip) return true;
-	if (!allowsSlotCasting(entry)) return false;
-	const pact = spellcasting.pactSlots;
-	return !!(
-		pact &&
-		pact.used < pact.max &&
-		pact.slotLevel === castSlotLevel &&
-		entry.spell.level <= pact.slotLevel
-	);
-}
-
 function CastButton({
 	character,
 	spellcasting,
@@ -616,7 +535,7 @@ function SpellTable({
 								{ formatSpellRange(spell) }
 							</td>
 							<td className="px-2 py-2 align-top text-sm text-base-content/90">
-								{ formatHitOrDC(character, spell) }
+								{ formatSpellHitOrDC(character, spell.name, spell) }
 							</td>
 							<td className="px-2 py-2 align-top text-sm text-base-content/90 tabular-nums">
 								{ formatSpellEffect(spell) }

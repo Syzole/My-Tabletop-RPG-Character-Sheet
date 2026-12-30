@@ -5,7 +5,8 @@ import { Character } from "@/types/character";
 import { SkillName, skillStatMap } from "@/types/skills";
 import { calculateAC, calculateInitiative } from "@/utils/character";
 import { calculateSavingThrow } from "@/utils/savingThrows";
-import { calculateSkillModifier, camelCaseToTitleCase } from "@/utils/skills";
+import { calculateSkillModifier } from "@/utils/skills";
+import { camelCaseToTitleCase } from "@/utils/text";
 import { calculateProficiencyBonus } from "@/utils/proficiency";
 
 // Importing sub-components for the D&D character sheet

@@ -2,9 +2,23 @@ import React from "react";
 
 import useFocusStore from "@/stores/FocusStore";
 import ItemCard from "./ItemCard";
-import { Feature } from "@/types/feature";
-import { Item } from "@/types/item";
+import { isFeature } from "@/types/feature";
 import FeatureCard from "./FeatureCard";
+
+function clampToViewport(x: number, y: number, width: number, height: number) {
+    const documentHeight = Math.max(
+        document.body.scrollHeight,
+        document.documentElement.scrollHeight,
+        document.body.offsetHeight,
+        document.documentElement.offsetHeight,
+        document.body.clientHeight,
+        document.documentElement.clientHeight,
+    );
+    return {
+        x: Math.max(0, Math.min(window.innerWidth - width, x)),
+        y: Math.max(0, Math.min(documentHeight - height, y)),
+    };
+}
 
 export default function FocusCol() {
     const { focusItem, setFocusItem } = useFocusStore();
@@ -32,32 +46,9 @@ export default function FocusCol() {
         const newX = e.clientX - startPosition.current.x;
         const newY = e.clientY - startPosition.current.y;
 
-        // Get the actual width and height of the component
-        const componentWidth = containerRef.current?.offsetWidth || 320; // fallback to w-80 (320px)
-        const componentHeight = containerRef.current?.offsetHeight || 200; // fallback height
-
-        // Constrain x position to stay within viewport (left/right only)
-        const minX = 0;
-        const maxX = window.innerWidth - componentWidth;
-        const constrainedX = Math.max(minX, Math.min(maxX, newX));
-
-        // Constrain y position to stay within the full document height (not just viewport)
-        const documentHeight = Math.max(
-            document.body.scrollHeight,
-            document.documentElement.scrollHeight,
-            document.body.offsetHeight,
-            document.documentElement.offsetHeight,
-            document.body.clientHeight,
-            document.documentElement.clientHeight
-        );
-        const minY = 0;
-        const maxY = documentHeight - componentHeight;
-        const constrainedY = Math.max(minY, Math.min(maxY, newY));
-
-        setPosition({
-            x: constrainedX,
-            y: constrainedY,
-        });
+        const componentWidth = containerRef.current?.offsetWidth || 320;
+        const componentHeight = containerRef.current?.offsetHeight || 200;
+        setPosition(clampToViewport(newX, newY, componentWidth, componentHeight));
     }, []);
 
     const handleMouseUp = React.useCallback(() => {
@@ -81,20 +72,7 @@ export default function FocusCol() {
         const handleResize = () => {
             const componentWidth = containerRef.current?.offsetWidth || 320;
             const componentHeight = containerRef.current?.offsetHeight || 200;
-
-            const documentHeight = Math.max(
-                document.body.scrollHeight,
-                document.documentElement.scrollHeight,
-                document.body.offsetHeight,
-                document.documentElement.offsetHeight,
-                document.body.clientHeight,
-                document.documentElement.clientHeight
-            );
-
-            setPosition(prev => ({
-                x: Math.max(0, Math.min(window.innerWidth - componentWidth, prev.x)),
-                y: Math.max(0, Math.min(documentHeight - componentHeight, prev.y)),
-            }));
+            setPosition(prev => clampToViewport(prev.x, prev.y, componentWidth, componentHeight));
         };
 
         window.addEventListener("resize", handleResize);
@@ -103,16 +81,7 @@ export default function FocusCol() {
 
     if (!focusItem) return null;
 
-    // find out if focusItem is an Item or Feature
-    const isFeature = (item: unknown): item is Feature => {
-        return !!item && typeof item === "object" &&
-            "type" in item &&
-            [ "Passive", "Action", "Bonus Action", "Reaction", "Other" ].includes(String(item.type));
-    };
-
-    const isItem = (item: unknown): item is Item => {
-        return !isFeature(item);
-    };
+    const isItem = !isFeature(focusItem);
 
     return (
         <div
@@ -139,7 +108,7 @@ export default function FocusCol() {
             </div>
 
             {/* If its an item use itemcard */ }
-            { isItem(focusItem) &&
+            { isItem &&
                 <div className="p-4 text-base-content text-sm max-h-96 overflow-auto">
                     <ItemCard />
                 </div>

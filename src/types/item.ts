@@ -226,6 +226,39 @@ export function getItemType(item: Item): string {
 	return "item";
 }
 
+function itemTypeOf(item: unknown): string | null {
+	if (typeof item !== "object" || item === null) return null;
+	return getItemType(item as Item);
+}
+
+export function isWeapon(item: unknown): item is Weapon {
+	return itemTypeOf(item) === "weapon";
+}
+
+export function isArmor(item: unknown): item is Armor {
+	return itemTypeOf(item) === "armor";
+}
+
+export function isShield(item: unknown): item is Shield {
+	return itemTypeOf(item) === "shield";
+}
+
+export function isConsumable(item: unknown): item is Consumable {
+	return itemTypeOf(item) === "consumable";
+}
+
+export function isTool(item: unknown): item is Tool {
+	return itemTypeOf(item) === "tool";
+}
+
+export function isContainer(item: unknown): item is Container {
+	return itemTypeOf(item) === "container";
+}
+
+export function isWondrousItem(item: unknown): item is WondrousItem {
+	return itemTypeOf(item) === "wondrous";
+}
+
 export const itemRarity = {
 	None: "None",
 	Common: "Common",
