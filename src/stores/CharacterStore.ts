@@ -24,10 +24,14 @@ const useCharacterStore = create<CharacterStore>((set, get) => ({
   levelUpCharacter: () => {
     const c = get().character;
     if (!c) return [];
-    const nextLevel = c.level + 1;
+    const primaryLevel = c.classes[0]?.level ?? c.level;
+    const nextClassLevel = primaryLevel + 1;
     const classes = c.classes.map((entry, index) =>
-      index === 0 ? { ...entry, level: entry.level + 1 } : entry,
+      index === 0 ? { ...entry, level: nextClassLevel } : entry,
     );
+    const nextLevel = classes.length
+      ? classes.reduce((total, entry) => total + entry.level, 0)
+      : c.level + 1;
     const { features, newlyUnlocked: classUnlocked } = copyUnlockedClassFeatures(
       { classes },
       c.features ?? {},

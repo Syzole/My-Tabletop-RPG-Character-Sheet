@@ -22,8 +22,8 @@ import { defaultSkills, type SkillName } from "@/types/skills";
 import { defaultStats, type Stats } from "@/types/stats";
 import { resolveSpecies } from "@/utils/species";
 import { getModifier } from "@/utils/stats";
-import { copyUnlockedClassFeatures } from "@/constants/featureSources";
 import { getClassHitDie } from "@/utils/classRules";
+import { copyUnlockedClassFeatures } from "@/constants/featureSources";
 
 export type HpMode = "average" | "manual";
 
@@ -87,7 +87,7 @@ function cloneItem<T>(value: T): T {
   return value;
 }
 
-function resolveBackground(
+export function resolveBackground(
   backgroundKey: BackgroundSelectionKey,
   customName?: string,
 ): Background {
@@ -277,7 +277,11 @@ export function createCharacter(input: CreateCharacterInput): Character {
     );
   }
   for (const skill of background.proficiencies.skills) {
-    if (skills[skill]?.proficient === "none") {
+    if (
+      skills[skill] &&
+      skills[skill].proficient !== "proficient" &&
+      skills[skill].proficient !== "expertise"
+    ) {
       skills[skill] = { ...skills[skill], proficient: "proficient" };
     }
   }
@@ -333,10 +337,8 @@ export function createCharacter(input: CreateCharacterInput): Character {
   }
 
   const backgroundFeatures: Record<string, Feature> = {};
-  if (background.features) {
-    for (const [name, feature] of Object.entries(background.features)) {
-      backgroundFeatures[name] = cloneItem(feature);
-    }
+  for (const feature of Object.values(background.features ?? {})) {
+    backgroundFeatures[feature.name] = cloneItem(feature);
   }
   if (background.feat) {
     backgroundFeatures[background.feat.name] = cloneItem(background.feat);

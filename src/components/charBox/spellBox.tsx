@@ -9,17 +9,14 @@ import {
 	canConsumeSlot,
 	castSpell,
 	CastMethod,
-	restoreLeveledSpellSlot,
-	restorePactSpellSlot,
-	takeLongRest,
-	takeShortRest,
-} from "@/utils/spell";
-import { castingTimeType, Spell, SpellLevel } from "@/types/spell";
-import {
 	formatSpellEffect,
 	formatSpellHitOrDC,
 	formatSpellRange,
-} from "@/utils/spellDisplay";
+	restoreLeveledSpellSlot,
+	restorePactSpellSlot,
+} from "@/utils/spell";
+import { takeLongRest, takeShortRest } from "@/utils/rest";
+import { castingTimeType, Spell, SpellLevel } from "@/types/spell";
 
 function ordinalSpellLevel(level: number): string {
 	const ordinals = [ "", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th" ];
@@ -535,7 +532,7 @@ function SpellTable({
 								{ formatSpellRange(spell) }
 							</td>
 							<td className="px-2 py-2 align-top text-sm text-base-content/90">
-								{ formatSpellHitOrDC(character, spell.name, spell) }
+								{ formatSpellHitOrDC(character, spellKey, spell) }
 							</td>
 							<td className="px-2 py-2 align-top text-sm text-base-content/90 tabular-nums">
 								{ formatSpellEffect(spell) }

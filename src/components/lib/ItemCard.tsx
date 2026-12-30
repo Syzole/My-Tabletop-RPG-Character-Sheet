@@ -10,6 +10,7 @@ import useFocusStore from "@/stores/FocusStore";
 // Keys to hide from properties list
 const keysWeDontWantToDisplay = [ "weaponCategory", "containedItems" ];
 
+
 const ItemCard: React.FC = () => {
     const { focusItem, focusKey } = useFocusStore();
     const item = focusItem as Item | null;

@@ -44,6 +44,7 @@ export interface CharacterClass {
   class: string;
   subclass?: string;
   level: number;
+  subclassLevel?: number;
 }
 
 export interface Class {

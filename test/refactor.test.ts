@@ -10,12 +10,10 @@ import {
 	canConsumeFreeCast,
 	canConsumePactSlot,
 	canConsumeSlot,
-} from "@/utils/spell";
-import {
 	formatSpellEffect,
 	formatSpellHitOrDC,
 	formatSpellRange,
-} from "@/utils/spellDisplay";
+} from "@/utils/spell";
 import { makeCharacter } from "./fixtures";
 
 const attackSpell = {

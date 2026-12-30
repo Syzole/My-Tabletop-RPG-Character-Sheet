@@ -198,7 +198,7 @@ export { sorcererPHBFeatures };
 /** Sorcerer subclasses (PHB): Draconic Bloodline and Wild Magic. */
 export const sorcererPHBSubclasses = sorcererPHBSubclassFeatures;
 
-const SORCERER_SLOTS_BY_LEVEL: Record<number, number[]> = {
+export const SORCERER_SLOTS_BY_LEVEL: Record<number, number[]> = {
 	1: [2],
 	2: [3],
 	3: [4, 2],

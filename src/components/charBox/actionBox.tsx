@@ -8,11 +8,7 @@ import useCharacterStore from "@/stores/CharacterStore";
 import useFocusStore from "@/stores/FocusStore";
 import { CharacterSpellEntry, isSpellEntry } from "@/types/spellcasting";
 import { castingTimeType } from "@/types/spell";
-import {
-    formatSpellEffect,
-    formatSpellHitOrDC,
-    formatSpellRange,
-} from "@/utils/spellDisplay";
+import { formatSpellEffect, formatSpellHitOrDC, formatSpellRange } from "@/utils/spell";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
 
@@ -171,6 +167,7 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
         </div>
     );
 }
+
 
 function ActionTableRow({ name, target, character }: { name: string; target: Weapon | Feature | CharacterSpellEntry; character: Character }) {
     const { setFocusItem } = useFocusStore();

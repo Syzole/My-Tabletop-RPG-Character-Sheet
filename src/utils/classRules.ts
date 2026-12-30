@@ -1,5 +1,6 @@
 import { rogue } from "@/classes/rouge";
 import { sorcerer } from "@/classes/sorcerer";
+import type { Class } from "@/types/class";
 
 const CLASS_HIT_DIE: Partial<Record<string, number>> = {
 	[rogue.name]: rogue.hitDice,
@@ -12,3 +13,5 @@ const CLASS_HIT_DIE: Partial<Record<string, number>> = {
 export function getClassHitDie(className: string): number {
 	return CLASS_HIT_DIE[ className ] ?? 8;
 }
+
+export type { Class };
