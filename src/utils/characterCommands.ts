@@ -15,6 +15,7 @@ import {
 	useFeatureCharge,
 } from "@/utils/feature";
 import { takeLongRest, takeShortRest } from "@/utils/rest";
+import { applyLevelUp } from "@/utils/levelUp";
 import {
 	castSpell,
 	restoreLeveledSpellSlot,
@@ -629,6 +630,28 @@ export function applyCharacterCommand(
 
 		case "longRest":
 			return takeLongRest(character);
+
+		case "levelUp": {
+			if (
+				typeof command.decisions !== "object" ||
+				command.decisions === null ||
+				Array.isArray(command.decisions)
+			) {
+				throw new CharacterCommandError(
+					"INVALID_LEVEL_UP",
+					"Level-up decisions must be an object",
+				);
+			}
+			try {
+				return applyLevelUp(character, command.decisions);
+			} catch (error) {
+				if (error instanceof CharacterCommandError) throw error;
+				throw new CharacterCommandError(
+					"INVALID_LEVEL_UP",
+					error instanceof Error ? error.message : String(error),
+				);
+			}
+		}
 
 		default: {
 			const type = (command as { type?: string }).type ?? "unknown";

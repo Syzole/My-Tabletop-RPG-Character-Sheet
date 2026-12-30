@@ -105,10 +105,17 @@ export class LocalCharacterRepository implements CharacterRepository {
 		this.clock = options.clock ?? defaultClock;
 	}
 
+	private assertStorage(): void {
+		if (!this.storage || typeof this.storage.getItem !== "function") {
+			throw new Error("localStorage is not available in this environment");
+		}
+	}
+
 	// shortcut: browser localStorage only, single key per device; last-write-wins across tabs (upgrade when adding sync/backend)
 	private loadRecords(): Record<string, CharacterRecord> {
+		this.assertStorage();
 		const raw = this.storage.getItem(this.storageKey);
-		if (raw === null) return {};
+		if (raw === null || raw === undefined) return {};
 
 		let decoded: unknown;
 		try {
@@ -132,63 +139,78 @@ export class LocalCharacterRepository implements CharacterRepository {
 		this.storage.setItem(this.storageKey, encodeTaggedJson(records));
 	}
 
-	async listForUser(actorId: string): Promise<CharacterSummary[]> {
-		const records = this.loadRecords();
-		const summaries = Object.values(records)
-			.filter((record) => record.ownerId === actorId)
-			.map(toCharacterSummary);
-		return sortSummaries(summaries);
+	listForUser(actorId: string): Promise<CharacterSummary[]> {
+		this.assertStorage();
+		return Promise.resolve().then(() => {
+			const records = this.loadRecords();
+			const summaries = Object.values(records)
+				.filter((record) => record.ownerId === actorId)
+				.map(toCharacterSummary);
+			return sortSummaries(summaries);
+		});
 	}
 
-	async get(actorId: string, id: string): Promise<CharacterRecord | null> {
-		const record = this.loadRecords()[id];
-		if (!record || record.ownerId !== actorId) return null;
-		return structuredClone(record);
+	get(actorId: string, id: string): Promise<CharacterRecord | null> {
+		this.assertStorage();
+		return Promise.resolve().then(() => {
+			const record = this.loadRecords()[id];
+			if (!record || record.ownerId !== actorId) return null;
+			return structuredClone(record);
+		});
 	}
 
-	async create(actorId: string, character: Character): Promise<CharacterRecord> {
-		const records = this.loadRecords();
-		const now = this.clock();
-		const record: CharacterRecord = {
-			id: this.generateId(),
-			ownerId: actorId,
-			schemaVersion: CURRENT_SCHEMA_VERSION,
-			revision: 1,
-			character: structuredClone(character),
-			createdAt: now,
-			updatedAt: now,
-		};
-		records[record.id] = record;
-		this.saveRecords(records);
-		return structuredClone(record);
+	create(actorId: string, character: Character): Promise<CharacterRecord> {
+		this.assertStorage();
+		return Promise.resolve().then(() => {
+			const records = this.loadRecords();
+			const now = this.clock();
+			const record: CharacterRecord = {
+				id: this.generateId(),
+				ownerId: actorId,
+				schemaVersion: CURRENT_SCHEMA_VERSION,
+				revision: 1,
+				character: structuredClone(character),
+				createdAt: now,
+				updatedAt: now,
+			};
+			records[record.id] = record;
+			this.saveRecords(records);
+			return structuredClone(record);
+		});
 	}
 
-	async applyCommand(
+	applyCommand(
 		actorId: string,
 		id: string,
 		command: CharacterCommand,
 	): Promise<CharacterRecord> {
-		const records = this.loadRecords();
-		const existing = records[id];
-		if (!existing || existing.ownerId !== actorId) throw characterNotFound(id);
+		this.assertStorage();
+		return Promise.resolve().then(() => {
+			const records = this.loadRecords();
+			const existing = records[id];
+			if (!existing || existing.ownerId !== actorId) throw characterNotFound(id);
 
-		const next: CharacterRecord = {
-			...existing,
-			schemaVersion: CURRENT_SCHEMA_VERSION,
-			revision: existing.revision + 1,
-			character: applyCharacterCommand(existing.character, command),
-			updatedAt: this.clock(),
-		};
-		records[id] = next;
-		this.saveRecords(records);
-		return structuredClone(next);
+			const next: CharacterRecord = {
+				...existing,
+				schemaVersion: CURRENT_SCHEMA_VERSION,
+				revision: existing.revision + 1,
+				character: applyCharacterCommand(existing.character, command),
+				updatedAt: this.clock(),
+			};
+			records[id] = next;
+			this.saveRecords(records);
+			return structuredClone(next);
+		});
 	}
 
-	async delete(actorId: string, id: string): Promise<void> {
-		const records = this.loadRecords();
-		const existing = records[id];
-		if (!existing || existing.ownerId !== actorId) throw characterNotFound(id);
-		delete records[id];
-		this.saveRecords(records);
+	delete(actorId: string, id: string): Promise<void> {
+		this.assertStorage();
+		return Promise.resolve().then(() => {
+			const records = this.loadRecords();
+			const existing = records[id];
+			if (!existing || existing.ownerId !== actorId) throw characterNotFound(id);
+			delete records[id];
+			this.saveRecords(records);
+		});
 	}
 }

@@ -115,9 +115,16 @@ export function rollWeaponDamage(
 	character: Character,
 	weapon: Weapon,
 	rng: Rng = Math.random,
+	options: { versatile?: boolean } = {},
 ): RollResult {
-	// shortcut: base weapon.damage only (not versatile/additionalDamages), add when UI exposes those options
-	const dice = rollDice(weapon.damage.diceCount, weapon.damage.diceValue, rng);
+	const damage =
+		options.versatile && weapon.versatileDamage
+			? weapon.versatileDamage
+			: weapon.damage;
+	const dice = rollDice(damage.diceCount, damage.diceValue, rng);
+	for (const extra of weapon.additionalDamages ?? []) {
+		dice.push(...rollDice(extra.diceCount, extra.diceValue, rng));
+	}
 	const modifier = calculateWeaponDamageBonus(weapon, character);
 
 	return {

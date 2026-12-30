@@ -20,14 +20,14 @@ function nextFeatKey(feats: Record<string, Feature>, featName: string): string {
 }
 
 function adjustHitPointsForCon(
-	hitPoints: Character["hitPoints"],
+	hitPoints: Character["hitPoints"] | undefined,
 	oldConstitution: number,
 	newConstitution: number,
 	level: number,
-): Character["hitPoints"] {
+): Character["hitPoints"] | undefined {
 	const delta =
 		(getModifier(newConstitution) - getModifier(oldConstitution)) * level;
-	if (delta === 0) return hitPoints;
+	if (!hitPoints || delta === 0) return hitPoints;
 	const max = Math.max(1, hitPoints.max + delta);
 	return {
 		...hitPoints,
@@ -77,7 +77,7 @@ export function addFeat(
 	const picks = abilityPicks ?? {};
 	const pickEntries = Object.entries(picks) as [AbilityKey, number][];
 	const baseStats = { ...character.baseStats };
-	let hitPoints = character.hitPoints;
+	let hitPoints: Character["hitPoints"] | undefined = character.hitPoints;
 
 	if (metadata?.ability?.length) {
 		if (pickEntries.length === 0) throw new Error(`Feat requires ability picks: ${featName}`);
@@ -102,7 +102,9 @@ export function addFeat(
 	const feats = { ...existingFeats };
 	feats[nextFeatKey(feats, featName)] = feat;
 	const next: Character = { ...character, baseStats, feats };
-	if (hitPoints !== character.hitPoints) next.hitPoints = hitPoints;
+	if (hitPoints !== undefined && hitPoints !== character.hitPoints) {
+		next.hitPoints = hitPoints;
+	}
 	return next;
 }
 
@@ -120,7 +122,7 @@ export function removeFeat(character: Character, featKey: string): Character {
 			baseStats[key] -= value;
 		}
 	}
-	const hitPoints = applied
+	const hitPoints: Character["hitPoints"] | undefined = applied
 		? adjustHitPointsForCon(
 				character.hitPoints,
 				character.baseStats.constitution,
@@ -131,6 +133,8 @@ export function removeFeat(character: Character, featKey: string): Character {
 	const feats = { ...existingFeats };
 	delete feats[featKey];
 	const next: Character = { ...character, baseStats, feats };
-	if (hitPoints !== character.hitPoints) next.hitPoints = hitPoints;
+	if (hitPoints !== undefined && hitPoints !== character.hitPoints) {
+		next.hitPoints = hitPoints;
+	}
 	return next;
 }

@@ -5,17 +5,10 @@ import {
     Item, Weapon, Armor, Shield, Consumable, Tool, Container, WondrousItem, getItemType
 } from "@/types/item";
 import useFocusStore from "@/stores/FocusStore";
+import { formatPropertyKey } from "@/utils/text";
 
 // Keys to hide from properties list
 const keysWeDontWantToDisplay = [ "weaponCategory", "containedItems" ];
-
-// Format property keys nicely
-export function formatPropertyKey(key: string): string {
-    if (key === "ac") return "AC";
-    if (key === "dmg1") return "Damage";
-    if (key === "dmg2") return "Damage (2 handed)";
-    return key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, str => str.toUpperCase());
-}
 
 
 

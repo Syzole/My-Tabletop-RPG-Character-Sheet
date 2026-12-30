@@ -28,6 +28,13 @@ export const BACKGROUND_DEFINITIONS = {
 			Pouch: mkItem("Belt Pouch"),
 		},
 	},
+	charlatan: { label: "Charlatan", startingEquipment: {} },
+	entertainer: { label: "Entertainer", startingEquipment: {} },
+	folkHero: { label: "Folk Hero", startingEquipment: {} },
+	guildArtisan: { label: "Guild Artisan", startingEquipment: {} },
+	hermit: { label: "Hermit", startingEquipment: {} },
+	noble: { label: "Noble", startingEquipment: {} },
+	outlander: { label: "Outlander", startingEquipment: {} },
 	sage: {
 		label: "Sage",
 		startingEquipment: {
@@ -37,6 +44,7 @@ export const BACKGROUND_DEFINITIONS = {
 			SmallKnife: mkItem("Small Knife"),
 		},
 	},
+	sailor: { label: "Sailor", startingEquipment: {} },
 	soldier: {
 		label: "Soldier",
 		startingEquipment: {
@@ -46,6 +54,7 @@ export const BACKGROUND_DEFINITIONS = {
 			CommonClothes: mkItem("Common Clothes"),
 		},
 	},
+	urchin: { label: "Urchin", startingEquipment: {} },
 } as const;
 
 export type PredefinedBackgroundKey = keyof typeof BACKGROUND_DEFINITIONS;
