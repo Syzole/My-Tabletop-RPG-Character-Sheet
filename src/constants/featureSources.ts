@@ -11,8 +11,12 @@ import {
 } from "@/utils/featureUnlocks";
 
 type Collector = (character: Character) => Record<string, Feature> | undefined;
-/** Writes a feature back into a character-owned source. Returns null if not owned here. */
-type Updater = (character: Character, feature: Feature) => Character | null;
+/** Writes a feature back into a character-owned source under its exact owned key. Returns null if not owned here. */
+type Updater = (
+  character: Character,
+  feature: Feature,
+  featureKey: string,
+) => Character | null;
 
 /**
  * Static class + subclass catalogs for this character (not filtered by level).
@@ -109,9 +113,10 @@ function collectItemGrantedFeatures(
 function updateItemGrantedFeature(
   character: Character,
   feature: Feature,
+  featureKey: string,
 ): Character | null {
   for (const [key, item] of Object.entries(character.equipment ?? {})) {
-    if (!item.grantsFeatures?.[feature.name]) continue;
+    if (!item.grantsFeatures?.[featureKey]) continue;
     return {
       ...character,
       equipment: {
@@ -120,20 +125,20 @@ function updateItemGrantedFeature(
           ...item,
           grantsFeatures: {
             ...item.grantsFeatures,
-            [feature.name]: feature,
+            [featureKey]: feature,
           },
         },
       },
     };
   }
-  if (character.armor?.grantsFeatures?.[feature.name]) {
+  if (character.armor?.grantsFeatures?.[featureKey]) {
     return {
       ...character,
       armor: {
         ...character.armor,
         grantsFeatures: {
           ...character.armor.grantsFeatures,
-          [feature.name]: feature,
+          [featureKey]: feature,
         },
       },
     };
@@ -152,13 +157,13 @@ export const FEATURE_SOURCE_DEFINITIONS = [
   {
     name: "Race",
     collect: (c: Character) => c.race.features,
-    update: (c: Character, feature: Feature): Character | null => {
-      if (!c.race.features?.[feature.name]) return null;
+    update: (c: Character, feature: Feature, featureKey: string): Character | null => {
+      if (!c.race.features?.[featureKey]) return null;
       return {
         ...c,
         race: {
           ...c.race,
-          features: { ...c.race.features, [feature.name]: feature },
+          features: { ...c.race.features, [featureKey]: feature },
         },
       };
     },
@@ -167,24 +172,24 @@ export const FEATURE_SOURCE_DEFINITIONS = [
     name: "Class",
     /** Owned class + subclass feature instances (cloned from catalogs). */
     collect: (c: Character) => c.features,
-    update: (c: Character, feature: Feature): Character | null => {
-      if (!c.features?.[feature.name]) return null;
+    update: (c: Character, feature: Feature, featureKey: string): Character | null => {
+      if (!c.features?.[featureKey]) return null;
       return {
         ...c,
-        features: { ...c.features, [feature.name]: feature },
+        features: { ...c.features, [featureKey]: feature },
       };
     },
   },
   {
     name: "Background",
     collect: (c: Character) => c.backgroundFeatures,
-    update: (c: Character, feature: Feature): Character | null => {
-      if (!c.backgroundFeatures?.[feature.name]) return null;
+    update: (c: Character, feature: Feature, featureKey: string): Character | null => {
+      if (!c.backgroundFeatures?.[featureKey]) return null;
       return {
         ...c,
         backgroundFeatures: {
           ...c.backgroundFeatures,
-          [feature.name]: feature,
+          [featureKey]: feature,
         },
       };
     },
@@ -197,11 +202,11 @@ export const FEATURE_SOURCE_DEFINITIONS = [
   {
     name: "Feats",
     collect: (c: Character) => c.feats,
-    update: (c: Character, feature: Feature): Character | null => {
-      if (!c.feats?.[feature.name]) return null;
+    update: (c: Character, feature: Feature, featureKey: string): Character | null => {
+      if (!c.feats?.[featureKey]) return null;
       return {
         ...c,
-        feats: { ...c.feats, [feature.name]: feature },
+        feats: { ...c.feats, [featureKey]: feature },
       };
     },
   },
@@ -242,14 +247,19 @@ export function mergeFeaturesFromAllSources(
 export function updateFeatureInSources(
   character: Character,
   feature: Feature,
+  featureKey: string = feature.name,
 ): Character {
   for (let i = FEATURE_SOURCE_DEFINITIONS.length - 1; i >= 0; i--) {
-    const updated = FEATURE_SOURCE_DEFINITIONS[i].update(character, feature);
+    const updated = FEATURE_SOURCE_DEFINITIONS[i].update(
+      character,
+      feature,
+      featureKey,
+    );
     if (updated) return updated;
   }
   // Fallback: treat as owned class/homebrew feature.
   return {
     ...character,
-    features: { ...(character.features ?? {}), [feature.name]: feature },
+    features: { ...(character.features ?? {}), [featureKey]: feature },
   };
 }

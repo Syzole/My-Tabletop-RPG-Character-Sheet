@@ -31,6 +31,7 @@ export interface Feature {
 	chargesFrom?: keyof Character; // The character property to get the charges from
 
 	chargesUsed?: number;
+	usedThisTurn?: boolean;
 
 	modifiers?: ModifierSpec[];
 

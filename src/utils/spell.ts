@@ -1,12 +1,15 @@
 import { Character } from "@/types/character";
-import { SpellLevel } from "@/types/spell";
+import { Spell, SpellLevel } from "@/types/spell";
 import {
 	CharacterSpellEntry,
 	CharacterSpellcasting,
-	LeveledSpellSlotPool,
 } from "@/types/spellcasting";
+import { statName } from "@/types/stats";
 import { calculateProficiencyBonus } from "./proficiency";
 import { getModifier } from "./stats";
+import { capitalizeFirstLetter } from "./text";
+
+export { takeLongRest, takeShortRest } from "./rest";
 
 export type CastMethod = "slots" | "pact" | "free";
 
@@ -135,56 +138,6 @@ export function restorePactSpellSlot(character: Character): Character | null {
 	});
 }
 
-type FreeCastReset = NonNullable<CharacterSpellEntry["freeCasts"]>["reset"];
-
-function resetSpellcasting(
-	character: Character,
-	shouldResetFreeCasts: (reset: FreeCastReset) => boolean,
-	resetLeveledSlots: boolean,
-): Character {
-	const spellcasting = character.spellcasting;
-	if (!spellcasting) return character;
-
-	const spells: Record<string, CharacterSpellEntry> = {};
-	for (const [ key, entry ] of Object.entries(spellcasting.spells)) {
-		spells[ key ] =
-			entry.freeCasts && shouldResetFreeCasts(entry.freeCasts.reset)
-				? { ...entry, freeCasts: { ...entry.freeCasts, used: 0 } }
-				: entry;
-	}
-
-	const leveledSlots: LeveledSpellSlotPool | undefined =
-		resetLeveledSlots && spellcasting.leveledSlots
-			? Object.fromEntries(
-				Object.entries(spellcasting.leveledSlots).map(([ level, pool ]) => [
-					Number(level),
-					{ ...pool, used: 0 },
-				]),
-			)
-			: spellcasting.leveledSlots;
-
-	const pactSlots = spellcasting.pactSlots
-		? { ...spellcasting.pactSlots, used: 0 }
-		: undefined;
-
-	return withSpellcasting(character, {
-		...spellcasting,
-		spells,
-		leveledSlots,
-		pactSlots,
-	});
-}
-
-/** Short rest: refresh pact slots and short-rest free casts. */
-export function takeShortRest(character: Character): Character {
-	return resetSpellcasting(character, (reset) => reset === "shortRest", false);
-}
-
-/** Long rest: refresh all slots and free casts except "other" resets. */
-export function takeLongRest(character: Character): Character {
-	return resetSpellcasting(character, (reset) => reset !== "other", true);
-}
-
 export function calculateSpellAttackBonus(character: Character, spellName: string): number {
 	const spellEntry = character.spellcasting?.spells[spellName];
 	if (!spellEntry) {
@@ -203,4 +156,52 @@ export function calculateSpellSaveDC(character: Character, spellName: string): n
 	}
 
 	return 8 + calculateProficiencyBonus(character.level) + getModifier(character.baseStats[spellEntry.ability]);
+}
+
+const SAVE_ABILITY_LABELS: Record<statName, string> = {
+	[statName.Strength]: "STR",
+	[statName.Dexterity]: "DEX",
+	[statName.Constitution]: "CON",
+	[statName.Intelligence]: "INT",
+	[statName.Wisdom]: "WIS",
+	[statName.Charisma]: "CHA",
+};
+
+export function formatSpellRange(spell: Spell): string {
+	const { distance } = spell.range;
+	switch (distance.type) {
+		case "feet":
+			return distance.amount != null ? `${distance.amount} ft` : "ft";
+		case "touch":
+			return "Touch";
+		case "self":
+			return "Self";
+		case "sight":
+			return "Sight";
+		case "unlimited":
+			return "Unlimited";
+		case "miles":
+			return distance.amount != null ? `${distance.amount} mi` : "miles";
+		case "custom":
+			return "Special";
+		default:
+			return capitalizeFirstLetter(distance.type);
+	}
+}
+
+export function formatSpellHitOrDC(character: Character, spellName: string, spell: Spell): string {
+	if (spell.isAttackRoll === "ranged" || spell.isAttackRoll === "melee") {
+		const bonus = calculateSpellAttackBonus(character, spellName);
+		return bonus > 0 ? `+${bonus}` : bonus.toString();
+	}
+	if (spell.saveAbility) {
+		return `${SAVE_ABILITY_LABELS[spell.saveAbility]} ${calculateSpellSaveDC(character, spellName)}`;
+	}
+	return "—";
+}
+
+export function formatSpellEffect(spell: Spell): string {
+	if (!spell.damage) return "—";
+	const typeText = spell.damage.type ? ` ${capitalizeFirstLetter(spell.damage.type)}` : "";
+	return `${spell.damage.diceCount}d${spell.damage.diceValue}${typeText}`;
 }

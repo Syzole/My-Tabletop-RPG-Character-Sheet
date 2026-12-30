@@ -8,9 +8,8 @@ import useCharacterStore from "@/stores/CharacterStore";
 import useFocusStore from "@/stores/FocusStore";
 import { featureType } from "@/types/feature";
 import { CharacterSpellEntry } from "@/types/spellcasting";
-import { castingTimeType, Spell } from "@/types/spell";
-import { calculateSpellAttackBonus, calculateSpellSaveDC } from "@/utils/spell";
-import { statName } from "@/types/stats";
+import { castingTimeType } from "@/types/spell";
+import { formatSpellEffect, formatSpellHitOrDC, formatSpellRange } from "@/utils/spell";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
 
@@ -226,58 +225,6 @@ function isFeature(item: unknown): item is Feature {
 function isSpellEntry(item: unknown): item is CharacterSpellEntry {
     return typeof item === "object" && item !== null && "spell" in item && "ability" in item;
 }
-
-function formatSpellRange(spell: Spell): string {
-    const { distance } = spell.range;
-    switch (distance.type) {
-        case "feet":
-            return distance.amount != null ? `${distance.amount} ft` : "ft";
-        case "touch":
-            return "Touch";
-        case "self":
-            return "Self";
-        case "sight":
-            return "Sight";
-        case "unlimited":
-            return "Unlimited";
-        case "miles":
-            return distance.amount != null ? `${distance.amount} mi` : "miles";
-        case "custom":
-            return "Special";
-        default:
-            return capitalizeFirstLetter(distance.type);
-    }
-}
-
-function formatSaveAbility(saveAbility: statName): string {
-    const saveAbilities: Record<statName, string> = {
-        [statName.Strength]: "STR",
-        [statName.Dexterity]: "DEX",
-        [statName.Constitution]: "CON",
-        [statName.Intelligence]: "INT",
-        [statName.Wisdom]: "WIS",
-        [statName.Charisma]: "CHA",
-    };
-    return saveAbilities[ saveAbility ];
-}
-
-function formatSpellHitOrDC(character: Character, spellName: string, spell: Spell): string {
-    if (spell.isAttackRoll === "ranged" || spell.isAttackRoll === "melee") {
-        const bonus = calculateSpellAttackBonus(character, spellName);
-        return bonus > 0 ? `+${bonus}` : bonus.toString();
-    }
-    if (spell.saveAbility) {
-        return `${formatSaveAbility(spell.saveAbility)} ${calculateSpellSaveDC(character, spellName)}`;
-    }
-    return "—";
-}
-
-function formatSpellEffect(spell: Spell): string {
-    if (!spell.damage) return "—";
-    const typeText = spell.damage.type ? ` ${capitalizeFirstLetter(spell.damage.type)}` : "";
-    return `${spell.damage.diceCount}d${spell.damage.diceValue}${typeText}`;
-}
-
 
 function ActionTableRow({ name, target, character }: { name: string; target: Weapon | Feature | CharacterSpellEntry; character: Character }) {
     const { setFocusItem } = useFocusStore();

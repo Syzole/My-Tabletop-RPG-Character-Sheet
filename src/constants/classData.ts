@@ -4,7 +4,7 @@ import {
 } from "@/private-assets/data/classes";
 import { CLASS_STARTING_INFO as PRIVATE_CLASS_STARTING_INFO } from "@/private-assets/data/classStartingInfo";
 import type { ClassingStartingInfo } from "@/types/class";
-import { featureType, type Feature, type FeatureScaling } from "@/types/feature";
+import { featureType, rechargeType, type Feature, type FeatureScaling } from "@/types/feature";
 import type { CharacterSpellcasting } from "@/types/spellcasting";
 import type { Spell } from "@/types/spell";
 import {
@@ -40,19 +40,22 @@ const CLASS_FEATURE_SCALING: Partial<Record<string, Record<string, FeatureScalin
 	},
 };
 
+type ClassFeatureOverride = Partial<Pick<Feature, "type" | "charges" | "recharge">>;
+
 /** App-side corrections to generated catalog metadata. */
 const CLASS_FEATURE_OVERRIDES: Partial<
-	Record<string, Record<string, Partial<Pick<Feature, "type">>>>
+	Record<string, Record<string, ClassFeatureOverride>>
 > = {
 	Rogue: {
 		"Sneak Attack": { type: featureType.Other },
+		"Stroke of Luck": { charges: 1, recharge: rechargeType.Short },
 	},
 };
 
 function withFeatureOverrides(
 	features: Record<string, Feature> | undefined,
 	scalingByFeature: Record<string, FeatureScaling> | undefined,
-	overridesByFeature: Record<string, Partial<Pick<Feature, "type">>> | undefined,
+	overridesByFeature: Record<string, ClassFeatureOverride> | undefined,
 ): Record<string, Feature> {
 	if (!features) return {};
 	if (!scalingByFeature && !overridesByFeature) return features;
