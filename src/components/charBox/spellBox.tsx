@@ -15,7 +15,7 @@ import {
 } from "@/utils/spell";
 import { castingTimeType, Spell, SpellLevel } from "@/types/spell";
 import { useCharacterSession } from "@/components/CharacterSessionProvider";
-import { rollSpellAttack, rollSpellDamage } from "@/utils/rolls";
+import { resolveSpellDamageDice, rollSpellAttack, rollSpellDamage } from "@/utils/rolls";
 
 function ordinalSpellLevel(level: number): string {
 	const ordinals = [ "", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th" ];
@@ -516,7 +516,12 @@ function SpellTable({
 								{ formatSpellHitOrDC(character, spellKey, spell) }
 							</td>
 							<td className="px-2 py-2 align-top text-sm text-base-content/90 tabular-nums">
-								{ formatSpellEffect(spell) }
+								{ formatSpellEffect(
+									spell,
+									spell.damage
+										? resolveSpellDamageDice(character, spellKey, levelToConsume)
+										: undefined,
+								) }
 							</td>
 							<td className="px-3 py-2 text-right align-top">
 								<div className="flex flex-col items-end gap-1">

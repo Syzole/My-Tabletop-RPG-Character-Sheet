@@ -3,6 +3,7 @@ import { makeCharacter, makeFeature } from "./fixtures";
 import type { Armor, Weapon } from "@/types/item";
 import { WeaponCategories, Weapons, WeaponProperties } from "@/types/weapon";
 import { calculateAC, calculateAttackBonus, calculateInitiative } from "@/utils/character";
+import { testRogue } from "@/private-assets/mocks/testRogue";
 
 const baseStats = {
 	strength: 16,
@@ -146,5 +147,23 @@ describe("calculateAttackBonus", () => {
 
 		expect(calculateAttackBonus(longsword, character)).toBe(3);
 		expect(calculateAttackBonus(shortbow, character)).toBe(4);
+	});
+
+	it("mock rogue's Archery adds +2 to ranged rolls only", () => {
+		const shortbow = makeWeapon({
+			name: "Shortbow",
+			weaponType: Weapons.Shortbow,
+			category: WeaponCategories.Simple,
+			attackType: "ranged",
+			damage: { diceCount: 1, diceValue: 6, type: "piercing" },
+		});
+		const rapier = makeWeapon({
+			weaponType: Weapons.Rapier,
+			properties: new Set([WeaponProperties.Finesse]),
+		});
+
+		// DEX 15 (+2) + proficiency (+2) + Archery (+2); rapier gets no Archery bonus
+		expect(calculateAttackBonus(shortbow, testRogue)).toBe(6);
+		expect(calculateAttackBonus(rapier, testRogue)).toBe(4);
 	});
 });

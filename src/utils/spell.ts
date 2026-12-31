@@ -226,8 +226,13 @@ export function formatSpellHitOrDC(character: Character, spellName: string, spel
 	return "—";
 }
 
-export function formatSpellEffect(spell: Spell): string {
+export function formatSpellEffect(
+	spell: Spell,
+	dice?: { count: number; sides: number },
+): string {
 	if (!spell.damage) return "—";
+	const count = dice?.count ?? spell.damage.diceCount;
+	const sides = dice?.sides ?? spell.damage.diceValue;
 	const typeText = spell.damage.type ? ` ${capitalizeFirstLetter(spell.damage.type)}` : "";
-	return `${spell.damage.diceCount}d${spell.damage.diceValue}${typeText}`;
+	return `${count}d${sides}${typeText}`;
 }

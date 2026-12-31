@@ -212,6 +212,14 @@ describe("spell display formatting", () => {
 				damage: { diceCount: 2, diceValue: 6 },
 			} as Spell),
 		).toBe("2d6");
+		expect(
+			formatSpellEffect(
+				{
+					damage: { diceCount: 1, diceValue: 12, type: "lightning" },
+				} as Spell,
+				{ count: 2, sides: 12 },
+			),
+		).toBe("2d12 Lightning");
 		expect(formatSpellEffect({} as Spell)).toBe("—");
 	});
 });

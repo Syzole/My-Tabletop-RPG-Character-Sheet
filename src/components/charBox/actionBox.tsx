@@ -13,7 +13,7 @@ import { formatSpellEffect, formatSpellHitOrDC, formatSpellRange } from "@/utils
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
 import { useCharacterSession } from "@/components/CharacterSessionProvider";
-import { rollAttack, rollFeatureDamage, rollWeaponDamage } from "@/utils/rolls";
+import { resolveSpellDamageDice, rollAttack, rollFeatureDamage, rollWeaponDamage } from "@/utils/rolls";
 
 const tabs = [ "All", "Attack", "Action", "Bonus Action", "Reaction", "Other" ];
 
@@ -278,7 +278,14 @@ function ActionTableRow({ name, target, character }: { name: string; target: Wea
                 <td className="w-2/6">{ target.spell.name || name }</td>
                 <td className="w-1/6">{ formatSpellRange(target.spell) }</td>
                 <td className="w-1/6">{ formatSpellHitOrDC(character, name, target.spell) }</td>
-                <td className="w-1/6">{ formatSpellEffect(target.spell) }</td>
+                <td className="w-1/6">
+                    { formatSpellEffect(
+                        target.spell,
+                        target.spell.damage
+                            ? resolveSpellDamageDice(character, name, target.spell.level)
+                            : undefined,
+                    ) }
+                </td>
                 <td className="w-1/6">{ target.spell.components.verbal ? "V" : "" } { target.spell.components.somatic ? "S" : "" } { target.spell.components.material ? "M" : "" }</td>
             </tr>
         );

@@ -169,7 +169,7 @@ export function rollSpellAttack(
 	};
 }
 
-function resolveSpellDamageDice(
+export function resolveSpellDamageDice(
 	character: Character,
 	spellName: string,
 	castLevel: number,
