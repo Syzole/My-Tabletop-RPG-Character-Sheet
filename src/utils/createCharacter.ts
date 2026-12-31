@@ -67,27 +67,7 @@ function getValidatedBaseStats(baseStats?: Partial<Stats>): Stats {
   };
 }
 
-function cloneItem<T>(value: T): T {
-  if (value instanceof Set) {
-    return new Set(value) as T;
-  }
-  if (value instanceof Map) {
-    return new Map(
-      Array.from(value.entries(), ([key, entry]) => [key, cloneItem(entry)]),
-    ) as T;
-  }
-  if (Array.isArray(value)) {
-    return value.map((entry) => cloneItem(entry)) as T;
-  }
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, cloneItem(entry)]),
-    ) as T;
-  }
-  return value;
-}
-
-export function resolveBackground(
+function resolveBackground(
   backgroundKey: BackgroundSelectionKey,
   customName?: string,
 ): Background {
@@ -98,7 +78,7 @@ export function resolveBackground(
   const source =
     backgroundKey === CUSTOM_BACKGROUND_KEY ? undefined : phbBackgrounds[label];
   return source
-    ? cloneItem(source)
+    ? structuredClone(source)
     : {
         name: label,
         source: "Custom",
@@ -114,7 +94,7 @@ function addItem(
   item: Item,
 ): void {
   const baseKey = key.replace(/\s+/g, "");
-  const nextItem = cloneItem({ ...item, name: item.name ?? key });
+  const nextItem = structuredClone({ ...item, name: item.name ?? key });
 
   if (!equipment[baseKey]) {
     equipment[baseKey] = nextItem;
@@ -338,10 +318,10 @@ export function createCharacter(input: CreateCharacterInput): Character {
 
   const backgroundFeatures: Record<string, Feature> = {};
   for (const feature of Object.values(background.features ?? {})) {
-    backgroundFeatures[feature.name] = cloneItem(feature);
+    backgroundFeatures[feature.name] = structuredClone(feature);
   }
   if (background.feat) {
-    backgroundFeatures[background.feat.name] = cloneItem(background.feat);
+    backgroundFeatures[background.feat.name] = structuredClone(background.feat);
   }
 
   const draconicFeature = features["Draconic Bloodline"];

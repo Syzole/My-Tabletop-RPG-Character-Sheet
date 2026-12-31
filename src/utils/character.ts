@@ -63,20 +63,7 @@ export function calculateAttackBonus(
   if (weaponProfs.has(weapon.weaponType as WeaponProficiency)) {
     bonus += calculateProficiencyBonus(character.level);
   }
-
-  if (weapon.attackType === "melee") {
-    // if its finesse, we can use dex or str
-    if (weapon.properties?.has(WeaponProperties.Finesse)) {
-      bonus += Math.max(dexBonus, strBonus);
-    } else {
-      bonus += strBonus;
-    }
-  }
-
-  if (weapon.attackType === "ranged") {
-    // ranged weapons always use dex
-    bonus += dexBonus;
-  }
+  bonus += weaponAbilityModifier(weapon, character);
 
   const modifier = getModifiers(character, {
     type: "attackRoll",
@@ -87,26 +74,17 @@ export function calculateAttackBonus(
   return bonus;
 }
 
+function weaponAbilityModifier(weapon: Weapon, character: Character): number {
+  const dexBonus = getModifier(character.baseStats.dexterity);
+  const strBonus = getModifier(character.baseStats.strength);
+  if (weapon.attackType === "ranged") return dexBonus;
+  if (weapon.attackType !== "melee") return 0;
+  return weapon.properties?.has(WeaponProperties.Finesse) ? Math.max(dexBonus, strBonus) : strBonus;
+}
+
 export function calculateWeaponDamageBonus(
   weapon: Weapon,
   character: Character,
 ): number {
-  const dexBonus = getModifier(character.baseStats.dexterity);
-  const strBonus = getModifier(character.baseStats.strength);
-  let bonus = 0;
-
-  if (weapon.attackType === "melee") {
-    if (weapon.properties?.has(WeaponProperties.Finesse)) {
-      bonus += Math.max(dexBonus, strBonus);
-    } else {
-      bonus += strBonus;
-    }
-  }
-
-  if (weapon.attackType === "ranged") {
-    bonus += dexBonus;
-  }
-
-  bonus += weapon.damage.fixedValue ?? 0;
-  return bonus;
+  return weaponAbilityModifier(weapon, character) + (weapon.damage.fixedValue ?? 0);
 }

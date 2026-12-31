@@ -18,7 +18,6 @@ import { getModifier } from "@/utils/stats";
 import { addFeat } from "@/utils/feats";
 import { getClassHitDie } from "@/utils/classRules";
 
-export { getClassHitDie } from "@/utils/classRules";
 
 export type LevelUpRequirements = {
 	nextLevel: number;

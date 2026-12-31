@@ -21,13 +21,6 @@ const BACKGROUNDS_BY_KEY: Record<string, { label: string; background: Background
 		]),
 	);
 
-export const BACKGROUND_DEFINITIONS = Object.fromEntries(
-	Object.entries(BACKGROUNDS_BY_KEY).map(([ key, value ]) => [
-		key,
-		{ label: value.label, background: value.background },
-	]),
-);
-
 export type PredefinedBackgroundKey = string;
 export type BackgroundSelectionKey = PredefinedBackgroundKey | typeof CUSTOM_BACKGROUND_KEY;
 

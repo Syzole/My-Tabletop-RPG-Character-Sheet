@@ -219,10 +219,6 @@ export const FEATURE_SOURCE_DEFINITIONS = [
 export type FeatureSourceName =
   (typeof FEATURE_SOURCE_DEFINITIONS)[number]["name"];
 
-/** Same order as {@link FEATURE_SOURCE_DEFINITIONS} — derived, do not edit manually. */
-export const FEATURE_SOURCE_ORDER: readonly FeatureSourceName[] =
-  FEATURE_SOURCE_DEFINITIONS.map((d) => d.name);
-
 /**
  * Merges feature maps from all sources in {@link FEATURE_SOURCE_DEFINITIONS}.
  * Does not apply FEATURE_UPGRADES deduplication — use `getAllFeatures` for that.
