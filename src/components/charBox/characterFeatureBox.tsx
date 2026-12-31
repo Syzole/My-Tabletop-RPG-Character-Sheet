@@ -1,6 +1,7 @@
 import useCharacterStore from "@/stores/CharacterStore";
 import useFocusStore from "@/stores/FocusStore";
 import { getAllFeatures } from "@/utils/feature";
+import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
 
 export default function CharacterFeatureBox() {
   const { character } = useCharacterStore();
@@ -10,10 +11,13 @@ export default function CharacterFeatureBox() {
     return <div>No character selected.</div>;
   }
 
-  const features = getAllFeatures(character);
+  const features = getUnlockedFeaturesByLevel(
+    getAllFeatures(character),
+    character.level,
+  );
 
   const featureEntries = Object.entries(features);
-  if (!character || featureEntries.length === 0) {
+  if (featureEntries.length === 0) {
     return <div>No features available.</div>;
   }
   return (
@@ -32,7 +36,7 @@ export default function CharacterFeatureBox() {
         {featureEntries.map(([name, feature]) => (
           <tr
             key={name}
-            className="hover:bg-gray-50 dark:hover:bg-gray-700"
+            className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700"
             onClick={() => setFocusItem(feature, name)}
           >
             <td className="px-4 py-2 border-b border-gray-200 dark:border-gray-600 align-top font-medium whitespace-nowrap">

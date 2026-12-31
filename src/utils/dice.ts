@@ -1,5 +1,7 @@
 export type Rng = () => number;
 
+export type RollMode = "normal" | "advantage" | "disadvantage";
+
 export interface RollResult {
 	kind: "d20" | "damage" | "feature";
 	label: string;

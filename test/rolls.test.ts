@@ -8,7 +8,6 @@ import { WeaponCategories, Weapons, WeaponProperties } from "@/types/weapon";
 import { calculateWeaponDamageBonus } from "@/utils/character";
 import { calculateSavingThrow, isSavingThrowProficient } from "@/utils/savingThrows";
 import {
-	applyLucky,
 	rollAttack,
 	rollFeatureDamage,
 	rollSavingThrow,
@@ -122,7 +121,7 @@ describe("rollSkillCheck", () => {
 		const character = makeRollCharacter();
 		const snapshot = structuredClone(character);
 
-		const normal = rollSkillCheck(character, "stealth", () => 0.2);
+		const normal = rollSkillCheck(character, "stealth", "normal", () => 0.2);
 		expect(normal).toEqual({
 			kind: "d20",
 			label: "Stealth",
@@ -133,12 +132,12 @@ describe("rollSkillCheck", () => {
 			flags: [],
 		});
 
-		const natOne = rollSkillCheck(character, "stealth", () => 0);
+		const natOne = rollSkillCheck(character, "stealth", "normal", () => 0);
 		expect(natOne.natural).toBe(1);
 		expect(natOne.total).toBe(6);
 		expect(natOne.flags).toEqual(["Natural 1"]);
 
-		const natTwenty = rollSkillCheck(character, "stealth", () => 0.999999);
+		const natTwenty = rollSkillCheck(character, "stealth", "normal", () => 0.999999);
 		expect(natTwenty.natural).toBe(20);
 		expect(natTwenty.total).toBe(25);
 		expect(natTwenty.flags).toEqual(["Natural 20"]);
@@ -146,113 +145,98 @@ describe("rollSkillCheck", () => {
 		expect(character).toEqual(snapshot);
 	});
 
-	it("applies Reliable Talent only to proficient/expertise skills with the unlocked feature", () => {
-		const reliableTalent = {
-			"Reliable Talent (Rogue)": makeFeature("Reliable Talent", {
-				unlocksAtLevel: 7,
-			}),
-		};
-		const unlocked = makeRollCharacter({ level: 7, features: reliableTalent });
+	it("rolls advantage and disadvantage with two d20s keeping the higher or lower die", () => {
+		const character = makeRollCharacter();
 
-		const proficient = rollSkillCheck(unlocked, "stealth", () => 0.2);
-		expect(proficient.total).toBe(15);
-		expect(proficient.natural).toBe(5);
-		expect(proficient.dice).toEqual([5]);
-		expect(proficient.flags).toEqual(["Reliable Talent"]);
+		const advantage = rollSkillCheck(character, "stealth", "advantage", sequenceRng(0.2, 0.7));
+		expect(advantage.dice).toEqual([5, 15]);
+		expect(advantage.natural).toBe(15);
+		expect(advantage.total).toBe(20);
+		expect(advantage.flags).toEqual([]);
 
-		const expertise = rollSkillCheck(unlocked, "acrobatics", () => 0.2);
-		expect(expertise.total).toBe(18);
-		expect(expertise.natural).toBe(5);
-		expect(expertise.flags).toEqual(["Reliable Talent"]);
+		const disadvantage = rollSkillCheck(character, "stealth", "disadvantage", sequenceRng(0.2, 0.7));
+		expect(disadvantage.dice).toEqual([5, 15]);
+		expect(disadvantage.natural).toBe(5);
+		expect(disadvantage.total).toBe(10);
 
-		const untrained = rollSkillCheck(unlocked, "perception", () => 0.2);
-		expect(untrained.total).toBe(7);
-		expect(untrained.flags).toEqual([]);
-
-		const halfProficient = makeRollCharacter({
-			level: 7,
-			features: reliableTalent,
-			skills: {
-				...structuredClone(defaultSkills),
-				athletics: { stat: "strength", proficient: "halfProficient" },
-			},
-		});
-		expect(rollSkillCheck(halfProficient, "athletics", () => 0.2).total).toBe(9);
-
-		const locked = makeRollCharacter({ level: 6, features: reliableTalent });
-		const lockedRoll = rollSkillCheck(locked, "stealth", () => 0.2);
-		expect(lockedRoll.total).toBe(10);
-		expect(lockedRoll.flags).toEqual([]);
-
-		const withoutFeature = rollSkillCheck(makeRollCharacter(), "stealth", () => 0.2);
-		expect(withoutFeature.total).toBe(10);
-		expect(withoutFeature.flags).toEqual([]);
+		const advantageNatTwenty = rollSkillCheck(
+			character,
+			"stealth",
+			"advantage",
+			sequenceRng(0.999999, 0),
+		);
+		expect(advantageNatTwenty.dice).toEqual([20, 1]);
+		expect(advantageNatTwenty.natural).toBe(20);
+		expect(advantageNatTwenty.flags).toEqual(["Natural 20"]);
 	});
 
-	it("does not adjust a high roll but still marks Reliable Talent eligibility", () => {
-		const unlocked = makeRollCharacter({
+	it("uses proficiency and expertise but ignores Reliable Talent feature math", () => {
+		const character = makeRollCharacter({
 			level: 7,
 			features: { "Reliable Talent": makeFeature("Reliable Talent") },
 		});
-		const roll = rollSkillCheck(unlocked, "stealth", () => 0.5);
-		expect(roll.natural).toBe(11);
-		expect(roll.total).toBe(16);
-		expect(roll.flags).toEqual(["Reliable Talent"]);
+
+		const proficient = rollSkillCheck(character, "stealth", "normal", () => 0.2);
+		expect(proficient.modifier).toBe(5);
+		expect(proficient.total).toBe(10);
+		expect(proficient.flags).toEqual([]);
+
+		const expertise = rollSkillCheck(character, "acrobatics", "normal", () => 0.2);
+		expect(expertise.modifier).toBe(8);
+		expect(expertise.total).toBe(13);
+
+		const plain = makeRollCharacter({ level: 7 });
+		const plainRoll = rollSkillCheck(plain, "stealth", "normal", () => 0.2);
+		expect(plainRoll.total).toBe(10);
+		expect(plainRoll.flags).toEqual([]);
 	});
 });
 
-describe("saving throws and Slippery Mind", () => {
-	it("treats Wisdom saves as proficient when Slippery Mind is unlocked without mutating the character", () => {
-		const slipperyMind = {
-			"Slippery Mind (Rogue)": makeFeature("Slippery Mind", { unlocksAtLevel: 15 }),
-		};
-		const character = makeRollCharacter({ level: 15, features: slipperyMind });
-		const snapshot = structuredClone(character);
-
-		expect(isSavingThrowProficient(character, "wisdom")).toBe(true);
-		expect(isSavingThrowProficient(character, "strength")).toBe(false);
-		expect(calculateSavingThrow(character, "wisdom")).toBe(7);
-		expect(character.savingThrows).toEqual(snapshot.savingThrows);
-
-		const plain = makeRollCharacter({ level: 15 });
-		expect(isSavingThrowProficient(plain, "wisdom")).toBe(false);
-		expect(calculateSavingThrow(plain, "wisdom")).toBe(2);
-
-		const locked = makeRollCharacter({ level: 14, features: slipperyMind });
-		expect(isSavingThrowProficient(locked, "wisdom")).toBe(false);
-		expect(calculateSavingThrow(locked, "wisdom")).toBe(2);
+describe("saving throws", () => {
+	it("uses only saving throw proficiency, ignoring Slippery Mind feature math", () => {
+		const character = makeRollCharacter({
+			level: 15,
+			features: { "Slippery Mind": makeFeature("Slippery Mind") },
+		});
+		expect(isSavingThrowProficient(character, "wisdom")).toBe(false);
+		expect(calculateSavingThrow(character, "wisdom")).toBe(2);
 
 		const proficient = makeRollCharacter({
 			savingThrows: { ...savingThrows, dexterity: "proficient" },
 		});
 		expect(isSavingThrowProficient(proficient, "dexterity")).toBe(true);
 		expect(calculateSavingThrow(proficient, "dexterity")).toBe(5);
-		expect(character).toEqual(snapshot);
 	});
 
-	it("rolls saving throws with Slippery Mind modifier and flag", () => {
+	it("rolls saving throws with proficiency modifier and modes", () => {
 		const character = makeRollCharacter({
-			level: 15,
+			savingThrows: { ...savingThrows, wisdom: "proficient" },
 			features: { "Slippery Mind": makeFeature("Slippery Mind") },
 		});
-		const roll = rollSavingThrow(character, "wisdom", () => 0.5);
+		const roll = rollSavingThrow(character, "wisdom", "normal", () => 0.5);
 
 		expect(roll).toEqual({
 			kind: "d20",
 			label: "Wisdom Saving Throw",
 			dice: [11],
-			modifier: 7,
-			total: 18,
+			modifier: 5,
+			total: 16,
 			natural: 11,
-			flags: ["Slippery Mind"],
+			flags: [],
 		});
 
-		const dexRoll = rollSavingThrow(character, "dexterity", () => 0.5);
-		expect(dexRoll.modifier).toBe(2);
-		expect(dexRoll.flags).toEqual([]);
+		const advantage = rollSavingThrow(character, "wisdom", "advantage", sequenceRng(0.2, 0.7));
+		expect(advantage.dice).toEqual([5, 15]);
+		expect(advantage.natural).toBe(15);
+		expect(advantage.total).toBe(20);
 
-		const natOne = rollSavingThrow(character, "wisdom", () => 0);
-		expect(natOne.flags).toEqual(["Natural 1", "Slippery Mind"]);
+		const disadvantage = rollSavingThrow(character, "wisdom", "disadvantage", sequenceRng(0.2, 0.7));
+		expect(disadvantage.dice).toEqual([5, 15]);
+		expect(disadvantage.natural).toBe(5);
+		expect(disadvantage.total).toBe(10);
+
+		const natOne = rollSavingThrow(character, "wisdom", "normal", () => 0);
+		expect(natOne.flags).toEqual(["Natural 1"]);
 	});
 });
 
@@ -429,80 +413,5 @@ describe("rollFeatureDamage", () => {
 
 	it("throws when the feature has no damage data", () => {
 		expect(() => rollFeatureDamage(makeFeature("Alert"))).toThrow();
-	});
-});
-
-describe("applyLucky", () => {
-	it("rolls an extra d20, takes the higher die, logs both, and does not mutate the original", () => {
-		const character = makeRollCharacter();
-		const original = rollSkillCheck(character, "stealth", () => 0.2);
-		const snapshot = structuredClone(original);
-
-		const lucky = applyLucky(original, () => 0.7);
-		expect(lucky).toEqual({
-			kind: "d20",
-			label: "Stealth",
-			dice: [5, 15],
-			modifier: 5,
-			total: 20,
-			natural: 15,
-			flags: ["Lucky"],
-		});
-		expect(original).toEqual(snapshot);
-		expect(lucky).not.toBe(original);
-		expect(lucky.dice).not.toBe(original.dice);
-		expect(lucky.flags).not.toBe(original.flags);
-	});
-
-	it("keeps the original when it is higher and updates natural flags for the chosen die", () => {
-		const character = makeRollCharacter();
-		const high = rollSkillCheck(character, "stealth", () => 0.85);
-		const kept = applyLucky(high, () => 0.1);
-		expect(kept.dice).toEqual([18, 3]);
-		expect(kept.natural).toBe(18);
-		expect(kept.total).toBe(high.total);
-		expect(kept.flags).toEqual(["Lucky"]);
-
-		const naturalTwenty = rollSkillCheck(character, "stealth", () => 0.999999);
-		const keptTwenty = applyLucky(naturalTwenty, () => 0);
-		expect(keptTwenty.flags).toEqual(["Natural 20", "Lucky"]);
-		expect(keptTwenty.total).toBe(25);
-
-		const naturalOne = rollSkillCheck(character, "stealth", () => 0);
-		const turned = applyLucky(naturalOne, () => 0.5);
-		expect(turned.dice).toEqual([1, 11]);
-		expect(turned.natural).toBe(11);
-		expect(turned.total).toBe(16);
-		expect(turned.flags).toEqual(["Lucky"]);
-	});
-
-	it("respects Reliable Talent when comparing dice", () => {
-		const character = makeRollCharacter({
-			level: 7,
-			features: { "Reliable Talent": makeFeature("Reliable Talent") },
-		});
-		const original = rollSkillCheck(character, "stealth", () => 0.2);
-		expect(original.total).toBe(15);
-		expect(original.flags).toEqual(["Reliable Talent"]);
-
-		const extraLow = applyLucky(original, () => 0.4);
-		expect(extraLow.dice).toEqual([5, 9]);
-		expect(extraLow.natural).toBe(5);
-		expect(extraLow.total).toBe(15);
-		expect(extraLow.flags).toEqual(["Reliable Talent", "Lucky"]);
-
-		const extraHigh = applyLucky(original, () => 0.7);
-		expect(extraHigh.dice).toEqual([5, 15]);
-		expect(extraHigh.natural).toBe(15);
-		expect(extraHigh.total).toBe(20);
-		expect(extraHigh.flags).toEqual(["Reliable Talent", "Lucky"]);
-	});
-
-	it("requires a d20 result with a natural die", () => {
-		const damage = rollFeatureDamage(
-			makeFeature("Sneak Attack", { damage: { diceCount: 1, diceValue: 6 } }),
-			() => 0,
-		);
-		expect(() => applyLucky(damage)).toThrow();
 	});
 });

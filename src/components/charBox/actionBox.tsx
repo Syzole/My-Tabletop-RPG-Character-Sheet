@@ -1,16 +1,19 @@
+"use client";
+
 import { Character } from "@/types/character";
 import { isWeapon, Weapon } from "@/types/item";
 import { useMemo, useState } from "react";
 import { Feature, featureType, isFeature } from "@/types/feature";
 import { calculateAttackBonus } from "@/utils/character";
 import { capitalizeFirstLetter, formatPropertyKey } from "@/utils/text";
-import useCharacterStore from "@/stores/CharacterStore";
 import useFocusStore from "@/stores/FocusStore";
 import { CharacterSpellEntry, isSpellEntry } from "@/types/spellcasting";
 import { castingTimeType } from "@/types/spell";
 import { formatSpellEffect, formatSpellHitOrDC, formatSpellRange } from "@/utils/spell";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
+import { useCharacterSession } from "@/components/CharacterSessionProvider";
+import { rollAttack, rollFeatureDamage, rollWeaponDamage } from "@/utils/rolls";
 
 const tabs = [ "All", "Attack", "Action", "Bonus Action", "Reaction", "Other" ];
 
@@ -22,7 +25,8 @@ function entriesOf<T>(map: Map<string, T>): Array<[ string, T ]> {
 
 
 export default function ActionBox({ classname }: { classname?: string }) {
-    const { character } = useCharacterStore();
+    const { record } = useCharacterSession();
+    const { character } = record;
 
     if (!character) {
         return <></>;
@@ -33,9 +37,6 @@ export default function ActionBox({ classname }: { classname?: string }) {
 
 function ActionBoxContent({ character, classname }: { character: Character; classname?: string }) {
     const [ activeTab, setActiveTab ] = useState<string>("All");
-
-    // Memoize action arrays to avoid recalculating on every render
-    //const attackArray = character.equipment?.filter((item) => (item.equipped && isWeapon(item))) || [];
 
     const unlockedFeatures = useMemo(
         () => getUnlockedFeaturesByLevel(getAllFeatures(character), character.level),
@@ -125,17 +126,17 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
         return filterMap[ activeTab ] || [];
     }, [ activeTab, weaponMap, featureMaps, spellMap, spellGroups ]);
 
-
-    //console.log("Attack Array:", attackArray);
-
     return (
         <div
             className={ `action-box ${classname || ""}` }
         >
-            <div className="tabs mb-5 tabs-box justify-between w-full ">
+            <div className="tabs mb-5 tabs-box justify-between w-full " role="tablist" aria-label="Action filters">
                 { tabs.map((tab) => (
-                    <a
+                    <button
+                        type="button"
                         key={ tab }
+                        role="tab"
+                        aria-selected={ activeTab === tab }
                         className={ `
                         tab px-6 py-3 transition-all duration-300 ease-in-out grow text-center
                         ${activeTab === tab ? "tab-active" : "opacity-60"}
@@ -143,7 +144,7 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
                         onClick={ () => setActiveTab(tab) }
                     >
                         { tab }
-                    </a>
+                    </button>
                 )) }
             </div>
             <div className="h-full">
@@ -159,7 +160,7 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
                     </thead>
                     <tbody>
                         { filteredArray.map(([ name, item ], index) => (
-                            <ActionTableRow key={ index } name={ name } target={ item } character={ character } />
+                            <ActionTableRow key={ `${name}-${index}` } name={ name } target={ item } character={ character } />
                         )) }
                     </tbody>
                 </table>
@@ -171,12 +172,11 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
 
 function ActionTableRow({ name, target, character }: { name: string; target: Weapon | Feature | CharacterSpellEntry; character: Character }) {
     const { setFocusItem } = useFocusStore();
+    const { addRoll, dispatchCommand } = useCharacterSession();
 
     if (!target) return null;
 
-    // Use type narrowing
     if (isWeapon(target)) {
-        // TypeScript now knows target is a Weapon
         const bonus = calculateAttackBonus(target, character);
         const hitText = capitalizeFirstLetter(bonus > 0 ? `+${bonus}` : bonus.toString());
         const range = target.range
@@ -192,17 +192,38 @@ function ActionTableRow({ name, target, character }: { name: string; target: Wea
                 <td className="w-1/6">{ hitText }</td>
                 <td className="w-1/6">{ `${damage} ${capitalizeFirstLetter(damageType)}` }</td>
                 <td className="w-1/6">
-                    { target.properties
-                        ? Array.from(target.properties)
-                            .map((prop) => formatPropertyKey(prop))
-                            .join(", ")
-                        : "" }
+                    <div className="flex flex-wrap gap-1">
+                        { target.properties
+                            ? Array.from(target.properties)
+                                .map((prop) => formatPropertyKey(prop))
+                                .join(", ")
+                            : "" }
+                        <button
+                            type="button"
+                            className="btn btn-xs btn-outline"
+                            onClick={ (event) => {
+                                event.stopPropagation();
+                                addRoll(rollAttack(character, target));
+                            } }
+                        >
+                            Attack
+                        </button>
+                        <button
+                            type="button"
+                            className="btn btn-xs btn-outline"
+                            onClick={ (event) => {
+                                event.stopPropagation();
+                                addRoll(rollWeaponDamage(character, target));
+                            } }
+                        >
+                            Damage
+                        </button>
+                    </div>
                 </td>
             </tr>
         );
     }
 
-    // Otherwise it's a Feature
     if (isFeature(target)) {
         return (
             <tr onClick={ () => setFocusItem(target, name) } className="cursor-pointer">
@@ -210,12 +231,43 @@ function ActionTableRow({ name, target, character }: { name: string; target: Wea
                 <td className="w-1/6">{ target.range ? `${target.range}ft` : "—" }</td>
                 <td className="w-1/6">--</td>
                 <td className="w-1/6">
-                    { target.damage
-                        ? `${target.damage.diceCount}d${target.damage.diceValue}${target.damage.type ? ` ${capitalizeFirstLetter(target.damage.type)}` : ""
-                        }`
-                        : "--" }
+                    <div className="flex flex-wrap items-center gap-1">
+                        { target.damage
+                            ? `${target.damage.diceCount}d${target.damage.diceValue}${target.damage.type ? ` ${capitalizeFirstLetter(target.damage.type)}` : ""}`
+                            : "--" }
+                        { target.damage && (
+                            <button
+                                type="button"
+                                className="btn btn-xs btn-outline"
+                                onClick={ (event) => {
+                                    event.stopPropagation();
+                                    addRoll(rollFeatureDamage(target));
+                                } }
+                            >
+                                Roll
+                            </button>
+                        ) }
+                    </div>
                 </td>
-                <td className="w-1/6"></td>
+                <td className="w-1/6">
+                    { target.name === "Sneak Attack" && (
+                        <label className="flex items-center gap-1 text-xs" onClick={ (event) => event.stopPropagation() }>
+                            <input
+                                type="checkbox"
+                                className="checkbox checkbox-xs"
+                                checked={ target.usedThisTurn === true }
+                                onChange={ (event) => {
+                                    void dispatchCommand({
+                                        type: "setFeatureUsedThisTurn",
+                                        featureKey: name,
+                                        usedThisTurn: event.target.checked,
+                                    }).catch(() => {});
+                                } }
+                            />
+                            Used
+                        </label>
+                    ) }
+                </td>
             </tr>
         );
     }

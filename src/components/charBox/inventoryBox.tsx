@@ -1,27 +1,31 @@
+"use client";
+
 import { useState } from "react";
-import { Item, ItemType, isArmor } from "@/types/item";
-import useCharacterStore from "@/stores/CharacterStore";
+import { Item, ItemType } from "@/types/item";
 import NewItemForm from "@/components/charBox/newItemForm";
 import ItemPicker from "@/components/charBox/itemPicker";
 import useFocusStore from "@/stores/FocusStore";
+import { useCharacterSession } from "@/components/CharacterSessionProvider";
+import CurrencyPanel from "@/components/character/CurrencyPanel";
 
 export default function InventoryBox() {
-    const { character, updateCharacterField } = useCharacterStore();
+    const { record, dispatchCommand } = useCharacterSession();
+    const character = record.character;
     const { setFocusItem } = useFocusStore();
     const [ showNewItemForm, setShowNewItemForm ] = useState(false);
     const [ showItemPicker, setShowItemPicker ] = useState(false);
 
-    if (character == null) return <></>;
+    function run(command: Parameters<typeof dispatchCommand>[0]) {
+        void dispatchCommand(command).catch(() => {});
+    }
 
     function handleAddItem(name: string, item: Item) {
-        if (!character) return;
-        updateCharacterField("equipment", { ...character.equipment, [ name ]: item });
+        run({ type: "addItem", name, item });
         setShowNewItemForm(false);
     }
 
     function handleSelectItem(name: string, item: Item) {
-        if (!character) return;
-        updateCharacterField("equipment", { ...character.equipment, [ name ]: structuredClone(item) });
+        run({ type: "addItem", name, item: structuredClone(item) });
     }
 
     if (showNewItemForm) {
@@ -35,7 +39,8 @@ export default function InventoryBox() {
 
     return (
         <div>
-            <button className="btn" onClick={ () => setShowItemPicker(true) }>
+            <CurrencyPanel />
+            <button type="button" className="btn" onClick={ () => setShowItemPicker(true) }>
                 Add Item
             </button>
 
@@ -63,54 +68,26 @@ export default function InventoryBox() {
                     </tr>
                 </thead>
                 <tbody>
-                    { Object.entries(character?.equipment ?? {}).map(([ itemKey, item ]) => {
+                    { Object.entries(character.equipment ?? {}).map(([ itemKey, item ]) => {
                         const typedItem = {
                             ...item,
                             itemType: (item as Item & { itemType?: string }).itemType || "miscellaneous"
                         } as ItemType;
 
                         return (
-                            <tr key={ item.name ?? itemKey } >
+                            <tr key={ itemKey } >
                                 <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee" } }>
                                     { "equipped" in item ? (
                                         <input
                                             type="checkbox"
+                                            aria-label={ `Equip ${item.name ?? itemKey}` }
                                             className="checkbox"
                                             checked={ !!item.equipped }
-                                            onChange={ () => {
-                                                if (isArmor(item)) {
-                                                    if (!item.equipped) {
-                                                        // Equipping this armor - unequip all other armors first
-                                                        const updatedEquipment = { ...character.equipment };
-
-                                                        // Unequip all other armors in equipment
-                                                        Object.keys(updatedEquipment).forEach(key => {
-                                                            const eqItem = updatedEquipment[ key ];
-                                                            if (isArmor(eqItem) && eqItem.equipped) {
-                                                                updatedEquipment[ key ] = { ...eqItem, equipped: false };
-                                                            }
-                                                        });
-
-                                                        // Equip this armor
-                                                        updatedEquipment[ itemKey ] = { ...item, equipped: true };
-                                                        updateCharacterField("equipment", updatedEquipment);
-                                                        updateCharacterField("armor", { ...item, equipped: true });
-                                                    } else {
-                                                        // Unequipping this armor
-                                                        updateCharacterField("equipment", {
-                                                            ...character.equipment,
-                                                            [ itemKey ]: { ...item, equipped: false }
-                                                        });
-                                                        updateCharacterField("armor", undefined);
-                                                    }
-                                                } else {
-                                                    // Toggle regular item
-                                                    updateCharacterField("equipment", {
-                                                        ...character.equipment,
-                                                        [ itemKey ]: { ...item, equipped: !item.equipped }
-                                                    });
-                                                }
-                                            } }
+                                            onChange={ () => run({
+                                                type: "setItemEquipped",
+                                                key: itemKey,
+                                                equipped: !item.equipped,
+                                            }) }
                                         />
                                     ) : (
                                         <span style={ { color: "#999" } }>—</span>
@@ -121,28 +98,32 @@ export default function InventoryBox() {
                                 </td>
                                 <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee", color: "#666", fontSize: "0.95em", display: "flex", alignItems: "center", gap: "0.25rem" } }>
                                     <button
+                                        type="button"
                                         style={ { padding: "0 0.4em", cursor: "pointer" } }
                                         aria-label="Decrease quantity"
                                         className="btn"
                                         disabled={ item.quantity === 1 || item.quantity === undefined }
                                         onClick={ () => {
                                             if (item.quantity && item.quantity > 1) {
-                                                updateCharacterField("equipment", {
-                                                    ...character.equipment,
-                                                    [ itemKey ]: { ...item, quantity: item.quantity - 1 }
+                                                run({
+                                                    type: "updateItemQuantity",
+                                                    key: itemKey,
+                                                    quantity: item.quantity - 1,
                                                 });
                                             }
                                         } }
                                     >-</button>
                                     { item.quantity !== undefined ? `x${item.quantity}` : "" }
                                     <button
+                                        type="button"
                                         style={ { padding: "0 0.4em", cursor: "pointer" } }
                                         aria-label="Increase quantity"
                                         className="btn"
                                         onClick={ () => {
-                                            updateCharacterField("equipment", {
-                                                ...character.equipment,
-                                                [ itemKey ]: { ...item, quantity: (item.quantity ?? 1) + 1 }
+                                            run({
+                                                type: "updateItemQuantity",
+                                                key: itemKey,
+                                                quantity: (item.quantity ?? 1) + 1,
                                             });
                                         } }
                                     >+</button>
@@ -158,13 +139,12 @@ export default function InventoryBox() {
                                 </td>
                                 <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee" } }>
                                     <button
+                                        type="button"
                                         style={ { color: "#c00", background: "none", border: "none", cursor: "pointer", fontWeight: "bold" } }
                                         aria-label="Remove item"
                                         onClick={ () => {
                                             if (confirm(`Are you sure you want to delete ${itemKey}?`)) {
-                                                const remainingEquipment = { ...character.equipment };
-                                                delete remainingEquipment[ itemKey ];
-                                                updateCharacterField("equipment", remainingEquipment);
+                                                run({ type: "removeItem", key: itemKey });
                                             }
                                         } }
                                     >✕</button>

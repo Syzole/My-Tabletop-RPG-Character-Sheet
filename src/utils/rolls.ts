@@ -11,20 +11,24 @@ import {
 	rollDice,
 	rollDie,
 	type Rng,
+	type RollMode,
 	type RollResult,
 } from "@/utils/dice";
-import { getAllFeatures } from "@/utils/feature";
-import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
 import { calculateSavingThrow } from "@/utils/savingThrows";
 import { calculateSkillModifier } from "@/utils/skills";
 import { camelCaseToTitleCase } from "@/utils/text";
 import { calculateSpellAttackBonus } from "@/utils/spell";
 
-export type { Rng, RollResult } from "@/utils/dice";
+export type { Rng, RollMode, RollResult } from "@/utils/dice";
 
-function hasUnlockedFeatureNamed(character: Character, name: string): boolean {
-	const features = getUnlockedFeaturesByLevel(getAllFeatures(character), character.level);
-	return Object.values(features).some((feature) => feature.name === name);
+function rollD20(mode: RollMode, rng: Rng): { dice: number[]; natural: number } {
+	if (mode === "normal") {
+		const natural = rollDie(20, rng);
+		return { dice: [natural], natural };
+	}
+	const dice = [rollDie(20, rng), rollDie(20, rng)];
+	const natural = mode === "advantage" ? Math.max(...dice) : Math.min(...dice);
+	return { dice, natural };
 }
 
 function naturalFlags(natural: number): string[] {
@@ -44,49 +48,40 @@ function capitalize(value: string): string {
 export function rollSkillCheck(
 	character: Character,
 	skill: SkillName,
+	mode: RollMode = "normal",
 	rng: Rng = Math.random,
 ): RollResult {
 	const modifier = calculateSkillModifier(character, skill);
-	const natural = rollDie(20, rng);
-	const proficiency = character.skills[skill].proficient;
-	const reliableTalent =
-		(proficiency === "proficient" || proficiency === "expertise") &&
-		hasUnlockedFeatureNamed(character, "Reliable Talent");
-	const effective = reliableTalent && natural < 10 ? 10 : natural;
-	const flags = naturalFlags(natural);
-	if (reliableTalent) flags.push("Reliable Talent");
+	const { dice, natural } = rollD20(mode, rng);
 
 	return {
 		kind: "d20",
 		label: camelCaseToTitleCase(skill),
-		dice: [natural],
+		dice,
 		modifier,
-		total: effective + modifier,
+		total: natural + modifier,
 		natural,
-		flags,
+		flags: naturalFlags(natural),
 	};
 }
 
 export function rollSavingThrow(
 	character: Character,
 	stat: keyof Stats,
+	mode: RollMode = "normal",
 	rng: Rng = Math.random,
 ): RollResult {
 	const modifier = calculateSavingThrow(character, stat);
-	const natural = rollDie(20, rng);
-	const flags = naturalFlags(natural);
-	if (stat === "wisdom" && hasUnlockedFeatureNamed(character, "Slippery Mind")) {
-		flags.push("Slippery Mind");
-	}
+	const { dice, natural } = rollD20(mode, rng);
 
 	return {
 		kind: "d20",
 		label: `${capitalize(stat)} Saving Throw`,
-		dice: [natural],
+		dice,
 		modifier,
 		total: natural + modifier,
 		natural,
-		flags,
+		flags: naturalFlags(natural),
 	};
 }
 
@@ -232,36 +227,5 @@ export function rollSpellDamage(
 		modifier: 0,
 		total: sum(dice),
 		flags: [],
-	};
-}
-
-export function applyLucky(
-	original: RollResult,
-	rng: Rng = Math.random,
-): RollResult {
-	if (original.natural === undefined) {
-		throw new Error("Lucky can only be applied to a d20 roll with a natural die");
-	}
-
-	const reliableTalent = original.flags.includes("Reliable Talent");
-	const originalEffective = reliableTalent
-		? Math.max(original.natural, 10)
-		: original.natural;
-	const extra = rollDie(20, rng);
-	const extraEffective = reliableTalent ? Math.max(extra, 10) : extra;
-	const takeExtra = extraEffective > originalEffective;
-	const chosenNatural = takeExtra ? extra : original.natural;
-	const chosenEffective = takeExtra ? extraEffective : originalEffective;
-	const flags = original.flags.filter(
-		(flag) => flag !== "Natural 1" && flag !== "Natural 20" && flag !== "Lucky",
-	);
-	flags.push(...naturalFlags(chosenNatural), "Lucky");
-
-	return {
-		...original,
-		dice: [...original.dice, extra],
-		total: chosenEffective + original.modifier,
-		natural: chosenNatural,
-		flags,
 	};
 }

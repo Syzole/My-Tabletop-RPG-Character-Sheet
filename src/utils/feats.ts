@@ -36,6 +36,25 @@ function adjustHitPointsForCon(
 	};
 }
 
+export function toggleAbilityPick(
+	option: FeatAbilityOption,
+	picks: Partial<Record<AbilityKey, number>>,
+	key: AbilityKey,
+): Partial<Record<AbilityKey, number>> {
+	const selected = option.from.filter((entry) => picks[ entry ] === option.amount);
+	let next: AbilityKey[];
+	if (selected.includes(key)) {
+		next = selected.filter((entry) => entry !== key);
+	} else if (selected.length < option.count) {
+		next = [ ...selected, key ];
+	} else {
+		next = option.count === 1 ? [ key ] : selected;
+	}
+	const nextPicks: Partial<Record<AbilityKey, number>> = {};
+	for (const entry of next) nextPicks[ entry ] = option.amount;
+	return nextPicks;
+}
+
 function selectAbilityOption(
 	options: FeatAbilityOption[],
 	picks: Partial<Record<AbilityKey, number>>,

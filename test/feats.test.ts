@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Character } from "@/types/character";
-import type { FeatMetadata } from "@/types/feat";
-import { addFeat, removeFeat } from "@/utils/feats";
+import type { FeatAbilityOption, FeatMetadata } from "@/types/feat";
+import { addFeat, removeFeat, toggleAbilityPick } from "@/utils/feats";
 import { makeCharacter, makeFeature } from "./fixtures";
 
 const baseStats = {
@@ -284,5 +284,33 @@ describe("removeFeat", () => {
 		expect(removed.baseStats.dexterity).toBe(10);
 		expect(removed.baseStats.constitution).toBe(12);
 		expect(removed.hitPoints).toEqual({ current: 24, max: 28, temporary: 0 });
+	});
+});
+
+describe("toggleAbilityPick", () => {
+	const six = [ "strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma" ] as const;
+	const plusTwo: FeatAbilityOption = { from: [ ...six ], amount: 2, count: 1, max: 20 };
+	const plusOne: FeatAbilityOption = { from: [ ...six ], amount: 1, count: 2, max: 20 };
+
+	it("replaces the single choice for a +2 option", () => {
+		expect(toggleAbilityPick(plusTwo, { dexterity: 2 }, "strength")).toEqual({ strength: 2 });
+	});
+
+	it("toggles off a selected choice", () => {
+		expect(toggleAbilityPick(plusTwo, { dexterity: 2 }, "dexterity")).toEqual({});
+	});
+
+	it("allows up to two distinct choices for a +1/+1 option", () => {
+		expect(toggleAbilityPick(plusOne, { dexterity: 1 }, "constitution")).toEqual({
+			dexterity: 1,
+			constitution: 1,
+		});
+	});
+
+	it("ignores a third choice once two are selected", () => {
+		expect(toggleAbilityPick(plusOne, { dexterity: 1, constitution: 1 }, "wisdom")).toEqual({
+			dexterity: 1,
+			constitution: 1,
+		});
 	});
 });

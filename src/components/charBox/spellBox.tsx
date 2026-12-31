@@ -1,22 +1,21 @@
+"use client";
+
 import { Character } from "@/types/character";
 import { CharacterSpellEntry, CharacterSpellcasting } from "@/types/spellcasting";
-import useCharacterStore from "@/stores/CharacterStore";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
 	canConsumeFreeCast,
 	canConsumePactSlot,
 	canConsumeSlot,
-	castSpell,
 	CastMethod,
 	formatSpellEffect,
 	formatSpellHitOrDC,
 	formatSpellRange,
-	restoreLeveledSpellSlot,
-	restorePactSpellSlot,
 } from "@/utils/spell";
-import { takeLongRest, takeShortRest } from "@/utils/rest";
 import { castingTimeType, Spell, SpellLevel } from "@/types/spell";
+import { useCharacterSession } from "@/components/CharacterSessionProvider";
+import { rollSpellAttack, rollSpellDamage } from "@/utils/rolls";
 
 function ordinalSpellLevel(level: number): string {
 	const ordinals = [ "", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th" ];
@@ -93,7 +92,8 @@ function SpellSlotBoxes({
 }
 
 export default function SpellBox({ classname }: { classname?: string }) {
-	const { character, setCharacter } = useCharacterStore();
+	const { record, dispatchCommand } = useCharacterSession();
+	const character = record.character;
 	if (!character) {
 		return <></>;
 	}
@@ -175,24 +175,6 @@ export default function SpellBox({ classname }: { classname?: string }) {
 
 	return (
 		<div className={ `spell-box flex flex-col gap-5 w-full min-w-0 ${classname ?? ""}` }>
-			<div className="flex flex-wrap items-center justify-end gap-2">
-				<button
-					type="button"
-					className="btn btn-sm btn-outline"
-					title="Refresh pact slots and short-rest free casts"
-					onClick={ () => setCharacter(takeShortRest(character)) }
-				>
-					Short Rest
-				</button>
-				<button
-					type="button"
-					className="btn btn-sm btn-outline"
-					title="Refresh spell slots, pact slots, and free casts"
-					onClick={ () => setCharacter(takeLongRest(character)) }
-				>
-					Long Rest
-				</button>
-			</div>
 			{ cantripRows.length > 0 && (
 				<section
 					key="cantrips"
@@ -246,8 +228,7 @@ export default function SpellBox({ classname }: { classname?: string }) {
 													filledClassName="border-primary bg-primary hover:bg-primary/90"
 													labelPrefix="Spell slots"
 													onRestore={ () => {
-														const next = restoreLeveledSpellSlot(character, slotLevel);
-														if (next) setCharacter(next);
+														void dispatchCommand({ type: "restoreSpellSlot", slotLevel }).catch(() => {});
 													} }
 												/>
 											</div>
@@ -262,8 +243,7 @@ export default function SpellBox({ classname }: { classname?: string }) {
 													filledClassName="border-accent bg-accent hover:bg-accent/90"
 													labelPrefix="Pact slots"
 													onRestore={ () => {
-														const next = restorePactSpellSlot(character);
-														if (next) setCharacter(next);
+														void dispatchCommand({ type: "restorePactSpellSlot" }).catch(() => {});
 													} }
 												/>
 											</div>
@@ -324,19 +304,17 @@ export default function SpellBox({ classname }: { classname?: string }) {
 }
 
 function CastButton({
-	character,
 	spellcasting,
 	spellKey,
 	entry,
 	levelToConsume,
 }: {
-	character: Character;
 	spellcasting: CharacterSpellcasting;
 	spellKey: string;
 	entry: CharacterSpellEntry;
 	levelToConsume: number;
 }) {
-	const setCharacter = useCharacterStore((state) => state.setCharacter);
+	const { dispatchCommand } = useCharacterSession();
 	const [ showPicker, setShowPicker ] = useState(false);
 	const pickerRef = useRef<HTMLDivElement | null>(null);
 	const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -404,10 +382,12 @@ function CastButton({
 				: method === "pact"
 					? (spellcasting.pactSlots?.slotLevel ?? levelToConsume)
 					: levelToConsume;
-		const next = castSpell(character, method, spellKey, selectedLevel);
-		if (next && next !== character) {
-			setCharacter(next);
-		}
+		void dispatchCommand({
+			type: "castSpell",
+			method,
+			spellName: spellKey,
+			castLevel: selectedLevel,
+		}).catch(() => {});
 		setShowPicker(false);
 		setPickerPos(null);
 	}
@@ -479,6 +459,7 @@ function SpellTable({
 	/** Slot level to expend; null cantrips use cast with 0 (no slot). Base fallback: spell level. */
 	castSlotLevel: number | null;
 }) {
+	const { addRoll } = useCharacterSession();
 	const spellcasting = character.spellcasting;
 	if (!spellcasting) return null;
 
@@ -538,13 +519,32 @@ function SpellTable({
 								{ formatSpellEffect(spell) }
 							</td>
 							<td className="px-3 py-2 text-right align-top">
-								<CastButton
-									character={ character }
-									spellcasting={ spellcasting }
-									spellKey={ spellKey }
-									entry={ entry }
-									levelToConsume={ levelToConsume }
-								/>
+								<div className="flex flex-col items-end gap-1">
+									<CastButton
+										spellcasting={ spellcasting }
+										spellKey={ spellKey }
+										entry={ entry }
+										levelToConsume={ levelToConsume }
+									/>
+									{ spell.isAttackRoll && (
+										<button
+											type="button"
+											className="btn btn-xs btn-outline"
+											onClick={ () => addRoll(rollSpellAttack(character, spellKey)) }
+										>
+											Roll Attack
+										</button>
+									) }
+									{ spell.damage && (
+										<button
+											type="button"
+											className="btn btn-xs btn-outline"
+											onClick={ () => addRoll(rollSpellDamage(character, spellKey, levelToConsume)) }
+										>
+											Roll Damage
+										</button>
+									) }
+								</div>
 							</td>
 						</tr>
 					);

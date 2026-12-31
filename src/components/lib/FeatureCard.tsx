@@ -2,15 +2,16 @@
 
 import { Feature } from "@/types/feature";
 import useFocusStore from "@/stores/FocusStore";
-import useCharacterStore from "@/stores/CharacterStore";
-import { consumeCharge, incrementCharge, recharge } from "@/utils/feature";
+import { useCharacterSession } from "@/components/CharacterSessionProvider";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
+import { rollFeatureDamage } from "@/utils/rolls";
 import { camelCaseToTitleCase } from "@/utils/text";
 
 export default function FeatureCard() {
   const { focusKey } = useFocusStore();
-  const { character } = useCharacterStore();
+  const { record, dispatchCommand, addRoll } = useCharacterSession();
+  const character = record.character;
 
   // Resolve from the same merged map used by the feature list so race/class/
   // background/item features all open consistently in the focus card.
@@ -25,10 +26,8 @@ export default function FeatureCard() {
 
   if (!feature) return null;
 
-  const hasCharges =
-    feature.charges !== undefined &&
-    feature.chargesUsed !== undefined &&
-    feature.chargesUsed < feature.charges;
+  const chargesUsed = feature.chargesUsed ?? 0;
+  const hasCharges = feature.charges != null && chargesUsed < feature.charges;
 
   return (
     <div className="w-auto h-auto bg-base-100 p-4 rounded-lg shadow-lg z-10">
@@ -58,32 +57,72 @@ export default function FeatureCard() {
         </p>
       )}
 
-      <p className="text-sm text-base-content mt-2">{feature.description}</p>
+      <p className="text-sm text-base-content mt-2 whitespace-pre-line">{feature.description}</p>
 
-      {feature.charges !== undefined && feature.chargesUsed !== undefined && (
+      {feature.damage && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline mt-2"
+          onClick={() => addRoll(rollFeatureDamage(feature))}
+        >
+          Roll Damage
+        </button>
+      )}
+
+      {feature.name === "Sneak Attack" && focusKey && (
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-sm"
+            checked={ feature.usedThisTurn === true }
+            onChange={(event) => {
+              void dispatchCommand({
+                type: "setFeatureUsedThisTurn",
+                featureKey: focusKey,
+                usedThisTurn: event.target.checked,
+              }).catch(() => {});
+            }}
+          />
+          Used this turn
+        </label>
+      )}
+
+      {feature.charges != null && (
         <div className="mt-2">
           <div className="text-sm text-base-content mb-2">
-            <strong>Charges:</strong> {feature.chargesUsed} / {feature.charges}
+            <strong>Charges:</strong> {chargesUsed} / {feature.charges}
           </div>
 
           <div className="flex gap-2">
             <button
+              type="button"
               className="btn btn-primary"
-              onClick={() => consumeCharge(feature)}
+              onClick={() => {
+                if (!focusKey) return;
+                void dispatchCommand({ type: "useFeatureCharge", featureKey: focusKey }).catch(() => {});
+              }}
               disabled={!hasCharges}
             >
               Use
             </button>
             <button
+              type="button"
               className="btn btn-accent"
-              onClick={() => incrementCharge(feature)}
-              disabled={feature.chargesUsed === 0}
+              onClick={() => {
+                if (!focusKey) return;
+                void dispatchCommand({ type: "restoreFeatureCharge", featureKey: focusKey }).catch(() => {});
+              }}
+              disabled={chargesUsed === 0}
             >
               +
             </button>
             <button
+              type="button"
               className="btn btn-primary"
-              onClick={() => recharge(feature)}
+              onClick={() => {
+                if (!focusKey) return;
+                void dispatchCommand({ type: "rechargeFeature", featureKey: focusKey }).catch(() => {});
+              }}
               disabled={hasCharges}
             >
               Recharge
@@ -94,4 +133,3 @@ export default function FeatureCard() {
     </div>
   );
 }
-

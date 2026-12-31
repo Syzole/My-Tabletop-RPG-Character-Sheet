@@ -18,7 +18,8 @@ import {
 	SUBCLASS_FEATURE_MAP,
 } from "@/constants/classData";
 import { species as SPECIES_DATA } from "@/private-assets/data/species";
-import useCharacterStore from "@/stores/CharacterStore";
+import { getWebCharacterRepository } from "@/storage";
+import { DEV_USER_ID } from "@/types/characterRecord";
 import type { Character } from "@/types/character";
 import type { ChoiceOption } from "@/types/class";
 import type { SkillName } from "@/types/skills";
@@ -381,7 +382,6 @@ function CharacterPreview({ character }: { character: Character | null }) {
 
 export default function CreateCharacterPage() {
 	const router = useRouter();
-	const setCharacter = useCharacterStore((s) => s.setCharacter);
 
 	const [name, setName] = useState("");
 	const [playerName, setPlayerName] = useState("");
@@ -477,7 +477,7 @@ export default function CreateCharacterPage() {
 		});
 	}
 
-	function handleSubmit(e: FormEvent) {
+	async function handleSubmit(e: FormEvent) {
 		e.preventDefault();
 		setError(null);
 		try {
@@ -541,8 +541,8 @@ export default function CreateCharacterPage() {
 				}
 			}
 			const char = createCharacter(buildInput());
-			setCharacter(char);
-			router.push("/");
+			const record = await getWebCharacterRepository().create(DEV_USER_ID, char);
+			router.push(`/character/${record.id}`);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Could not create character.");
 		}

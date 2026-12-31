@@ -4,17 +4,24 @@ Small map of the codebase for whoever changes it next. If this file and the code
 
 ## In one paragraph
 
-A Next.js App Router app that renders a D&D 5e character sheet in the browser. There is no backend and no persistence: the character lives in a Zustand store and is lost on refresh. Rule math lives in `src/utils`, data catalogs live in `src/private-assets` (a git submodule), and UI components only read the store and call those helpers.
+A Next.js App Router app that renders a D&D 5e character sheet in the browser. Characters are stored locally in `localStorage` through a repository of encoded records and edited through pure command reducers; the sheet reads them through a session provider that mirrors the active record into a Zustand store. Mock sheets use an in-memory repository and reset on refresh. Rule math lives in `src/utils`, data catalogs live in `src/private-assets` (a git submodule), and UI components dispatch commands or add roll results rather than mutating character state.
 
-Planned storage/API/offline architecture (not implemented yet): `src/private-assets/notes/superpowers/specs/2026-12-28-storage-architecture-design.md`.
+Storage/API/offline architecture (partly implemented: local repository + commands; server/Postgres/API/offline are still planned): `src/private-assets/notes/superpowers/specs/2026-12-28-storage-architecture-design.md`.
 
 ## What lives where
 
 | Path | What it is |
 | --- | --- |
-| `src/app/page.tsx` | The sheet. Loads the mock Rogue into the store if no character is loaded. |
-| `src/app/create/page.tsx` | Character creation form: two-column layout (grouped sections + chip pickers on the left, live character preview and submit actions on the right). The preview calls `createCharacter` with the current form state, so it uses the same rules as the final character. Calls `createCharacter`, stores the result, redirects to `/`. |
-| `src/stores/CharacterStore.ts` | The one character (`character`, `setCharacter`, `updateCharacterField`, `levelUpCharacter`). |
+| `src/app/page.tsx` | Placeholder dev login with Continue link to `/characters`. |
+| `src/app/characters/page.tsx` | Lists saved characters (open/delete), Create link, and demo mock links. |
+| `src/app/character/[id]/page.tsx` | Loads one saved record and renders the sheet inside `CharacterSessionProvider`. |
+| `src/app/create/page.tsx` | Character creation form: two-column layout (grouped sections + chip pickers on the left, live character preview and submit actions on the right). The preview calls `createCharacter` with the current form state, so it uses the same rules as the final character. Saves through the repository and redirects to `/character/[id]`. |
+| `src/stores/CharacterStore.ts` | Active read-model character (`character`, `setCharacter`) plus legacy `levelUpCharacter` used by tests/smoke; edits go through session commands. |
+| `src/components/CharacterSessionProvider.tsx` | Session hook/context: active record, serialized `dispatchCommand`, busy/error state, roll log (`addRoll`/`clearRolls`), and `useCharacterSession`. |
+| `src/storage/*` | Repository contract, tagged JSON codec/migrations, local (`localStorage`) and in-memory adapters. |
+| `src/types/commands.ts`, `src/utils/characterCommands.ts` | Command union and pure `applyCharacterCommand` reducer shared by repositories and the API later. |
+| `src/utils/rolls.ts`, `src/utils/levelUp.ts`, `src/utils/feats.ts`, `src/utils/rest.ts` | Dice rolls + Lucky, guided level-up rules, Extra Feats add/remove, and rest rules. |
+| `src/components/character/*` | Alignment grid, sheet toolbar, roll log (Lucky), currency panel, feat manager, level-up dialog. |
 | `src/stores/FocusStore.ts` | Which item/feature is open in the side panel (`FocusCol`). |
 | `src/types/*` | Plain data shapes. `character.ts` is the root; the rest are parts of it. |
 | `src/utils/createCharacter.ts` | Builds a full `Character` from form input (stats, HP, skills, equipment, starting features). |
@@ -43,10 +50,12 @@ Planned storage/API/offline architecture (not implemented yet): `src/private-ass
 
 ## How a character flows
 
-1. **Create.** `app/create/page.tsx` collects input → `createCharacter()` returns a complete `Character` → `setCharacter()` → redirect.
-2. **Store.** All edits go through `updateCharacterField(key, value)`. Components never mutate `character` directly (helpers like `castSpell` currently do mutate nested objects; new code should copy instead).
+1. **Create.** `app/create/page.tsx` collects input → `createCharacter()` returns a complete `Character` → `repository.create(DEV_USER_ID, character)` → redirect to `/character/[id]`.
+2. **Session/edit.** `CharacterSessionProvider` loads the record, mirrors it into Zustand (`setCharacter`) for legacy readers, and exposes `dispatchCommand(command)`. Dispatch serializes calls, runs the pure command reducer through the repository, updates the record/read model, and surfaces errors into the toolbar error banner. Components use local drafts and commit on blur/Enter; they never mutate `character`.
 3. **Read.** Components call pure helpers (`calculateAC`, `calculateSkillModifier`, `getAllFeatures`, `getModifiers`, ...) on every render.
-4. **Level up.** `levelUpCharacter()` raises `level`, copies newly unlocked class/subclass features from the catalog onto `character.features`, and reports newly unlocked race feature names.
+4. **Level up.** The toolbar opens `LevelUpDialog`, which builds `LevelUpDecisions` (HP average/rolled, subclass, ASI/feat with ability picks, Expertise picks, Sorcerer spells) and dispatches `{ type: "levelUp", decisions }`; `applyLevelUp` validates and copies unlocked features. Multiclass UI is not built yet.
+5. **Rest / rolls.** Short and Long Rest buttons live in the Extras tab (alongside Extra Feats) and dispatch rest commands for every class. Attack/skill/save/spell/feature roll buttons append `RollResult` entries to the session roll log; Natural d20 rolls offer Use Lucky when a Lucky feature has charges left.
+6. **Mocks.** `/mock/[slug]` creates a fresh in-memory repository seeded from a cloned mock character on mount; edits work locally and reset on refresh/switch.
 
 ## Features: the part to understand first
 
@@ -99,8 +108,10 @@ Two rules that follow from this:
 
 ## Gotchas
 
-- **State is in memory only.** Refresh loses the character. Anything saved elsewhere must come back through `setCharacter`.
-- **`page.tsx` only loads the mock when the store is empty.** Keep that guard, or creating a character stops working.
+- **Saved characters live in `localStorage`; mocks are in-memory only.** Mock `/mock/[slug]` edits reset on refresh; saved `/character/[id]` records persist through the repository. Anything loaded elsewhere must come back through `setCharacter`.
+- **Commands are the only write path.** Do not call `setCharacter` for edits; dispatch a command from the session. `updateCharacterField` was removed; `levelUpCharacter` remains only for legacy tests/smoke.
+- **Root `/` is a dev login placeholder.** It links to `/characters`; mock demos still live at `/mock/[slug]`.
+- **Limitations:** single local dev user (`DEV_USER_ID`), no auth/server/offline cache yet; backgrounds in the create form still use the four hand-written options; multiclass UI, spell-learning flows, and per-class feature scaling are not built yet.
 - **Spell helpers are pure and take `Character`.** `calculateSpellAttackBonus` / `calculateSpellSaveDC` / `castSpell` / restore/rest helpers in `utils/spell.ts` return updated copies instead of reading or mutating the store.
 - **Proficiency bonus is derived from level.** Use `calculateProficiencyBonus(character.level)` from `utils/proficiency.ts`; there is no stored `Character.proficiencyBonus` field.
 - **Tests:** `npm test` runs Vitest unit tests under root `test/` as `test/**/*.test.ts` (shared fixtures in `test/fixtures.ts`; `@/*` alias in `vitest.config.mts`); `npm run test:watch` for watch mode. `npm run lint` passes; `tsc --noEmit` reports errors only from `private-assets/scripts`. Smoke scripts remain in `private-assets/scripts` (some are stale; `smokeFeatureUnlocks.ts` passes, `smokeItems.ts` passes, `smokeSpecies.ts` currently has broken imports).

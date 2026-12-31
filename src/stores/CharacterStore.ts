@@ -9,7 +9,6 @@ import {
 type CharacterStore = {
   character: Character | null;
   setCharacter: (character: Character) => void;
-  updateCharacterField: <K extends keyof Character>(key: K, value: Character[K]) => void;
   /** Level up and clone newly unlocked class/subclass catalog features onto the character. */
   levelUpCharacter: () => string[];
 };
@@ -17,10 +16,6 @@ type CharacterStore = {
 const useCharacterStore = create<CharacterStore>((set, get) => ({
   character: null,
   setCharacter: (character) => set({ character }),
-  updateCharacterField: (key, value) =>
-    set((state) => ({
-      character: state.character ? { ...state.character, [key]: value } : null,
-    })),
   levelUpCharacter: () => {
     const c = get().character;
     if (!c) return [];

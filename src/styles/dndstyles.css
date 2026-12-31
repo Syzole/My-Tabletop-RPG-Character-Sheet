@@ -226,12 +226,55 @@ textarea {
 	box-shadow: inset 0 0 0 2px var(--dnd-bg-white);
 }
 
-.d-and-d-character-sheet .d-and-d-skill input {
+.d-and-d-character-sheet .d-and-d-skill input,
+.d-and-d-character-sheet .d-and-d-skill .d-and-d-skill-roll {
 	border-bottom: 1px solid var(--dnd-border-color);
 	width: 25px;
 	margin: 0 10px;
 	text-align: center;
 	color: var(--dnd-text-primary);
+}
+.d-and-d-character-sheet .d-and-d-skill .d-and-d-skill-roll {
+	background: transparent;
+	border-top: 0;
+	border-left: 0;
+	border-right: 0;
+	padding: 0;
+	cursor: pointer;
+	font: inherit;
+}
+.d-and-d-character-sheet .d-and-d-roll-wrap {
+	position: relative;
+	display: inline-block;
+}
+.d-and-d-character-sheet .d-and-d-roll-menu {
+	position: absolute;
+	top: 100%;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 50;
+	margin-top: 2px;
+	padding: 2px;
+	min-width: 100px;
+	background: var(--dnd-bg-white);
+	border: 1px solid var(--dnd-border-color);
+	border-radius: 4px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+.d-and-d-character-sheet .d-and-d-roll-menu-item {
+	display: block;
+	width: 100%;
+	padding: 4px 8px;
+	text-align: left;
+	color: var(--dnd-text-primary);
+	font-size: 12px;
+	background: transparent;
+	border: 0;
+	border-radius: 2px;
+	cursor: pointer;
+}
+.d-and-d-character-sheet .d-and-d-roll-menu-item:hover {
+	background: var(--dnd-bg-gray);
 }
 .d-and-d-character-sheet .d-and-d-skill label {
 	margin-bottom: 5px;

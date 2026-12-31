@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
-import { use } from "react";
+import { use, useEffect, useState } from "react";
+import CharacterSessionProvider from "@/components/CharacterSessionProvider";
 import DnDCharacterStatsSheet from "@/components/charSheets/newCharSheet";
+import { MemoryCharacterRepository } from "@/storage/memoryCharacterRepository";
+import { DEV_USER_ID, type CharacterRecord } from "@/types/characterRecord";
 import {
   MOCK_CHARACTER_LIST,
   MOCK_CHARACTERS,
@@ -17,14 +20,35 @@ export default function MockCharacterPage({
   const { slug } = use(params);
   const router = useRouter();
   const mock = MOCK_CHARACTERS[slug];
+  const [ session, setSession ] = useState<{
+    repository: MemoryCharacterRepository;
+    record: CharacterRecord;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!mock) return;
+    let cancelled = false;
+    const repository = new MemoryCharacterRepository();
+    repository
+      .create(DEV_USER_ID, structuredClone(mock.character))
+      .then((record) => {
+        if (!cancelled) setSession({ repository, record });
+      })
+      .catch(() => {
+        if (!cancelled) setSession(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ slug, mock ]);
 
   if (!mock) notFound();
 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 border-b border-base-300 bg-base-200 px-4 py-2">
-        <Link href="/" className="btn btn-ghost btn-sm">
-          All mocks
+        <Link href="/characters" className="btn btn-ghost btn-sm">
+          All characters
         </Link>
         <label className="flex items-center gap-2 text-sm">
           <span className="opacity-70">Switch mock</span>
@@ -43,7 +67,18 @@ export default function MockCharacterPage({
         </label>
         <span className="ml-auto hidden text-xs opacity-70 sm:block">{mock.summary}</span>
       </div>
-      <DnDCharacterStatsSheet key={slug} characterProp={mock.character} />
+      { session ? (
+        <CharacterSessionProvider
+          key={slug}
+          record={session.record}
+          repository={session.repository}
+          actorId={DEV_USER_ID}
+        >
+          <DnDCharacterStatsSheet />
+        </CharacterSessionProvider>
+      ) : (
+        <p className="p-6 opacity-70">Loading demo character...</p>
+      )}
     </div>
   );
 }
