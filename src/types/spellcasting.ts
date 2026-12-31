@@ -31,6 +31,8 @@ export interface CharacterSpellEntry {
 		max: number;
 		used: number;
 		reset: "shortRest" | "longRest" | "dawn" | "other";
+		/** If true, the spell can be cast without expending a use. */
+		atWill?: boolean;
 		/**
 		 * If true, this spell can also be cast using the assigned slotPool
 		 * after free uses are spent.

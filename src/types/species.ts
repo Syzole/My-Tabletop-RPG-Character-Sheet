@@ -1,4 +1,4 @@
-import { Stats } from "./stats";
+import { Stats, type statName } from "./stats";
 import { Feature } from "./feature";
 import { Proficiencies } from "./proficiencies";
 import { DamageType } from "./damage";
@@ -34,6 +34,17 @@ export interface SpeciesPatch {
  * `resistanceChoices` field. The runtime resolver in utils/species.ts walks
  * `choices` once and applies each picked option's patch.
  */
+export interface SpeciesSpellGrant {
+  /** Spell name as it appears in the species data (matched case-insensitively to the spell catalog). */
+  spell: string;
+  ability: statName;
+  level: number;
+  kind: "cantrip" | "freeCast" | "atWill";
+  max?: number | "pb";
+  reset?: "shortRest" | "longRest";
+  canUseSlotsAfterFreeCasts?: boolean;
+}
+
 export interface Species {
   name: string;
   source: string;
@@ -46,6 +57,7 @@ export interface Species {
   resistances?: DamageType[];
   choices?: ChoiceGroup[];
   subspecies?: Record<string, Subspecies>;
+  spellGrants?: SpeciesSpellGrant[];
 }
 
 //

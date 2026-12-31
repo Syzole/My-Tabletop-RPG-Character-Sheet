@@ -23,7 +23,7 @@ export function allowsSlotCasting(entry: CharacterSpellEntry): boolean {
 
 export function canConsumeFreeCast(entry: CharacterSpellEntry): boolean {
 	const free = entry.freeCasts;
-	return !!free && free.used < free.max;
+	return !!free && (free.atWill === true || free.used < free.max);
 }
 
 export function canConsumeSlot(
@@ -92,6 +92,7 @@ export function castSpell(
 			console.error(`Spell ${spellName} has no free casts left`);
 			return null;
 		}
+		if (freeCasts.atWill) return character;
 		return withSpellcasting(character, {
 			...spellcasting,
 			spells: {

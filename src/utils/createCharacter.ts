@@ -21,6 +21,7 @@ import { defaultSavingThrows } from "@/types/savingThrows";
 import { defaultSkills, type SkillName } from "@/types/skills";
 import { defaultStats, type Stats } from "@/types/stats";
 import { resolveSpecies } from "@/utils/species";
+import { applySpeciesSpells } from "@/utils/speciesSpells";
 import { getModifier } from "@/utils/stats";
 import { getClassHitDie } from "@/utils/classRules";
 import { copyUnlockedClassFeatures } from "@/constants/featureSources";
@@ -31,6 +32,7 @@ export type CreateCharacterInput = {
   name: string;
   playerName?: string;
   speciesName: string;
+  subspecies?: string;
   classDisplayName: string;
   subclass?: string | null;
   level?: number;
@@ -275,7 +277,9 @@ export function createCharacter(input: CreateCharacterInput): Character {
       : (Object.keys(SPECIES_DATA)[0] ?? "");
 
   const resolved =
-    resolveSpecies(input.speciesName.trim()) ??
+    resolveSpecies(input.speciesName.trim(), {
+      subspecies: input.subspecies?.trim() || undefined,
+    }) ??
     resolveSpecies("Human") ??
     (fallbackName ? resolveSpecies(fallbackName) : undefined);
 
@@ -372,10 +376,14 @@ export function createCharacter(input: CreateCharacterInput): Character {
       electrum: 0,
     },
     features,
-    spellcasting: STARTING_SPELLCASTING[classDisplayName]?.(level, {
-      cantrips: input.selectedCantrips,
-      leveled: input.selectedSpells,
-    }),
+    spellcasting: applySpeciesSpells(
+      STARTING_SPELLCASTING[classDisplayName]?.(level, {
+        cantrips: input.selectedCantrips,
+        leveled: input.selectedSpells,
+      }),
+      resolved,
+      level,
+    ),
     backgroundFeatures,
   };
 }

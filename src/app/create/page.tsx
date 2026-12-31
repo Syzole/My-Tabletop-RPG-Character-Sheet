@@ -386,6 +386,7 @@ export default function CreateCharacterPage() {
 	const [name, setName] = useState("");
 	const [playerName, setPlayerName] = useState("");
 	const [speciesName, setSpeciesName] = useState("Human");
+	const [subspecies, setSubspecies] = useState("");
 	const [className, setClassName] = useState(() => CLASS_OPTIONS[0] ?? "");
 	const [subclass, setSubclass] = useState("");
 	const [level, setLevel] = useState(1);
@@ -406,6 +407,10 @@ export default function CreateCharacterPage() {
 	const [error, setError] = useState<string | null>(null);
 
 	const speciesOptions = useMemo(() => Object.keys(SPECIES_DATA).sort(), []);
+	const subspeciesOptions = useMemo(() => {
+		const subspeciesMap = SPECIES_DATA[speciesName]?.subspecies;
+		return subspeciesMap ? Object.keys(subspeciesMap).sort() : [];
+	}, [speciesName]);
 	const classStartingInfo = CLASS_STARTING_INFO[className];
 	const safeLevel = Number.isFinite(level) ? Math.min(20, Math.max(1, Math.round(level))) : 1;
 	const extraHpLevels = Math.max(0, safeLevel - 1);
@@ -439,6 +444,7 @@ export default function CreateCharacterPage() {
 			name,
 			playerName,
 			speciesName,
+			subspecies: subspecies || undefined,
 			classDisplayName: className.trim(),
 			subclass: subclassAvailable ? subclass || undefined : undefined,
 			level: safeLevel,
@@ -600,7 +606,10 @@ export default function CreateCharacterPage() {
 								<select
 									className="select select-bordered w-full"
 									value={speciesName}
-									onChange={(e) => setSpeciesName(e.target.value)}
+									onChange={(e) => {
+										setSpeciesName(e.target.value);
+										setSubspecies("");
+									}}
 								>
 									{speciesOptions.map((n) => (
 										<option key={n} value={n}>
@@ -609,6 +618,22 @@ export default function CreateCharacterPage() {
 									))}
 								</select>
 							</Field>
+							{subspeciesOptions.length > 0 && (
+								<Field label="Subspecies">
+									<select
+										className="select select-bordered w-full"
+										value={subspecies}
+										onChange={(e) => setSubspecies(e.target.value)}
+									>
+										<option value="">None</option>
+										{subspeciesOptions.map((n) => (
+											<option key={n} value={n}>
+												{n}
+											</option>
+										))}
+									</select>
+								</Field>
+							)}
 							<Field label="Background">
 								<select
 									className="select select-bordered w-full"

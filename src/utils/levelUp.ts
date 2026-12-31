@@ -17,6 +17,7 @@ import type { SkillName } from "@/types/skills";
 import { getModifier } from "@/utils/stats";
 import { addFeat } from "@/utils/feats";
 import { getClassHitDie } from "@/utils/classRules";
+import { applySpeciesSpells } from "@/utils/speciesSpells";
 
 
 export type LevelUpRequirements = {
@@ -404,11 +405,10 @@ export function applyLevelUp(
 				}
 			: undefined
 		: decision.spells;
-	const spellcasting = updateSpellcasting(
-		next,
-		className,
-		nextLevel,
-		spellSelections,
+	const spellcasting = applySpeciesSpells(
+		updateSpellcasting(next, className, nextLevel, spellSelections),
+		next.race,
+		next.level,
 	);
 	if (spellcasting !== next.spellcasting) {
 		next = { ...next, spellcasting };

@@ -135,6 +135,9 @@ export function mergeSubspecies(parent: Species, sub: Subspecies): Species {
   if (sub.choices?.length)
     out.choices = [...(out.choices ?? []), ...sub.choices];
 
+  if (sub.spellGrants?.length)
+    out.spellGrants = [...(out.spellGrants ?? []), ...sub.spellGrants];
+
   // Re-label the merged result so downstream code shows e.g. "Drow Elf"
   // rather than "Elf". Using `${sub.name} ${parent.name}` is a deliberate
   // English convention; flip if you'd prefer "Elf (Drow)" later.

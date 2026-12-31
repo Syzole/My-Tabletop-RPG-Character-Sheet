@@ -19,6 +19,9 @@ import {
 	migrateCharacterDocument,
 } from "@/utils/characterCodec";
 import { applyCharacterCommand } from "@/utils/characterCommands";
+import { applySpeciesSpells } from "@/utils/speciesSpells";
+import type { Species } from "@/types/species";
+import type { CharacterSpellcasting } from "@/types/spellcasting";
 
 export const LOCAL_CHARACTERS_STORAGE_KEY = "my-tabletop-rpg:characters:v1";
 
@@ -86,6 +89,14 @@ function parseRecord(keyId: string, raw: unknown): CharacterRecord {
 		throw invalid("character.classes must be an array of class entries");
 	}
 
+	const spellcasting = applySpeciesSpells(
+		character.spellcasting as CharacterSpellcasting | undefined,
+		character.race as Species | undefined,
+		character.level,
+	);
+	if (spellcasting !== character.spellcasting) {
+		character.spellcasting = spellcasting;
+	}
 	return migrated as unknown as CharacterRecord;
 }
 
