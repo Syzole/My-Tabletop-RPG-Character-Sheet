@@ -21,7 +21,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Commands: `npm run dev`, `npm run build`, `npm run start`, `npm run lint`, `npm test` (Vitest run), `npm run test:watch`. `npm run sync` runs `git pull origin main && git submodule update --remote --merge && cd src/private-assets && git checkout main`.
 - `src/private-assets` is a git submodule with a private remote (`.gitmodules`); it may be unavailable. Do not move app logic into it and do not hand-edit generated data there. `.gitignore` also ignores local `src/mocks`, `src/scripts`, `src/data` scratch paths; shared data/mocks/scripts live under `src/private-assets`.
 
-## Architecture (see `DESIGN.md` for map + TODO mapping)
+## Architecture (see `docs/DESIGN.md` for map + TODO mapping)
 - Entrypoints: `src/app/page.tsx` (sheet; loads mock Rogue only when store is empty—keep that guard) and `src/app/create/page.tsx` (builds via `src/utils/createCharacter.ts`, stores, redirects to `/`).
 - State: `src/stores/CharacterStore.ts` (`character`, `setCharacter`, `updateCharacterField`, `levelUpCharacter`); `src/stores/FocusStore.ts` for side-panel focus.
 - Boundaries: `src/types/*` shapes (`character.ts` root). `src/utils/*` pure rule math. `src/constants/*` tables/pipeline. `src/components/*` UI. `src/private-assets/*` submodule holds species/class/background data, mocks, and converter/smoke scripts.
@@ -31,7 +31,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Edit character state via store actions/`updateCharacterField`; do not mutate `character` directly. Prefer passing `Character` into utils (`src/utils/spell.ts` has store-reading helpers like `calculateSpellAttackBonus`/`calculateSpellSaveDC`; new code should take `character`).
 - `castSpell` / restore helpers in `src/utils/spell.ts` mutate `spellcasting` in place before saving; copy before editing if you touch them.
 - `@/*` resolves to `src/*` (`tsconfig.json`). `next.config.ts` enables `reactCompiler: true`.
-- `DESIGN.md` and `TODO.md` carry verified repo context/backlog; update `DESIGN.md` when architecture changes.
+- `docs/DESIGN.md` and `docs/TODO.md` carry verified repo context/backlog; update `docs/DESIGN.md` when architecture changes.
 
 ## Verification
 - `npm test` runs the Vitest unit tests (`test/**/*.test.ts` at repo root; `@/*` alias configured in `vitest.config.mts`, shared fixtures in `test/fixtures.ts`). `npm run lint` currently fails on existing repo-wide issues; `npx tsc --noEmit` currently reports errors only in `src/private-assets/scripts/*` (not app code).
