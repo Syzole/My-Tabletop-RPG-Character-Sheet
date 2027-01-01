@@ -86,7 +86,7 @@ export default function FocusCol() {
     return (
         <div
             ref={ containerRef }
-            className="absolute w-80 bg-base-200 border border-base-300 rounded-lg shadow-lg overflow-hidden "
+            className="fixed w-80 bg-base-200 border border-base-300 rounded-xl shadow-2xl overflow-hidden"
             style={ {
                 left: `${position.x}px`,
                 top: `${position.y}px`,

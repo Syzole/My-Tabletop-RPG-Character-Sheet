@@ -126,17 +126,23 @@ export default function MainBox() {
     }
 
     return (
-        <div
-            className="d-and-d-box gray flex flex-col w-full h-[600px] "
-        >
-            <div role="tablist" className="tabs mb-5 tabs-box justify-between " >
+        <div className="flex w-full flex-col overflow-hidden rounded-2xl border border-base-300 bg-base-200">
+            <div
+                role="tablist"
+                aria-label="Character sheet sections"
+                className="flex overflow-x-auto border-b border-base-300 px-2 sm:px-4"
+            >
                 { tabs.map((tab) => (
                     <button
                         type="button"
                         key={ tab }
+                        role="tab"
+                        aria-selected={ activeTab === tab }
                         className={ `
-                        tab px-6 py-3 transition-all duration-300 ease-in-out grow
-                        ${activeTab === tab ? "tab-active scale-105" : "opacity-70"}
+                        shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:px-4
+                        ${activeTab === tab
+                            ? "border-primary text-primary"
+                            : "border-transparent opacity-70 hover:opacity-100"}
                         `}
                         onClick={ () => setActiveTab(tab) }
                     >
@@ -144,9 +150,7 @@ export default function MainBox() {
                     </button>
                 )) }
             </div>
-            <div
-                className="bg-base-100 p-5 rounded-lg shadow-lg h-full overflow-auto no-scrollbar"
-            >
+            <div className="min-h-[420px] bg-base-100 p-4 sm:p-5">
                 { activeTab === "Actions" && <ActionBox /> }
                 { activeTab === "Spells" && <SpellBox /> }
                 { activeTab === "Inventory" && <InventoryBox /> }

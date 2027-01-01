@@ -1,7 +1,6 @@
 "use client";
 
-import "@/styles/dndstyles.css";
-import { useState, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { useCharacterSession } from "@/components/CharacterSessionProvider";
 
 // Helper function are imported here
@@ -29,6 +28,8 @@ import LevelUpDialog from "@/components/character/LevelUpDialog";
 import useFocusStore from "@/stores/FocusStore";
 import FocusCol from "@/components/lib/FocusCol";
 import type { TextFieldKey } from "@/types/commands";
+
+const fieldClass = "w-full rounded-md border border-base-300 bg-base-100 px-2 py-1 text-sm outline-none transition-colors focus:border-primary";
 
 function DraftInput({
 	value,
@@ -81,6 +82,26 @@ function DraftTextarea({
 	);
 }
 
+function Panel({ title, children, className }: { title?: string; children: ReactNode; className?: string }) {
+	return (
+		<section className={ `rounded-xl border border-base-300 bg-base-200 p-4 ${className ?? ""}` }>
+			{ title ? (
+				<h2 className="mb-3 text-xs font-bold uppercase tracking-widest opacity-60">{ title }</h2>
+			) : null }
+			{ children }
+		</section>
+	);
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+	return (
+		<label className="flex flex-col gap-1">
+			<span className="text-[11px] font-semibold uppercase tracking-wider opacity-60">{ label }</span>
+			{ children }
+		</label>
+	);
+}
+
 export default function DnDCharacterStatsSheet() {
 	const { record, dispatchCommand, addRoll } = useCharacterSession();
 	const { focusItem } = useFocusStore();
@@ -94,221 +115,115 @@ export default function DnDCharacterStatsSheet() {
 
 	const hpDelta = Math.max(0, Math.floor(Number(hpAmount) || 0));
 
+	const classLine = character.classes.length
+		? character.classes
+			.map((entry) => entry.subclass ? `${entry.class} (${entry.subclass})` : entry.class)
+			.join(" / ")
+		: "";
+
 	return (
-		<div className="d-and-d-character-sheet container-xl mt-5 mb-5 flex flex-col">
-			<SheetToolbar onLevelUp={ () => setShowLevelUp(true) } />
+		<div className="min-h-screen bg-base-100 text-base-content">
 			<RollLog />
 			{ showLevelUp && <LevelUpDialog onClose={ () => setShowLevelUp(false) } /> }
 
-			<div className="row mb-4 flex justify-center items-center">
-				<div className="col-md-3 pr-2 pl-2">
-					<div className="d-and-d-page-title">D&D</div>
-					<div className="d-and-d-attribute-collection char-name pr-3 pl-3">
+			<header className="sticky top-0 z-30 border-b border-base-300 bg-base-100/95 backdrop-blur">
+				<div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6">
+					<div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
 						<DraftInput
 							aria-label="Character name"
 							type="text"
+							className="w-44 border-b border-transparent bg-transparent text-2xl font-bold outline-none transition-colors focus:border-primary sm:w-64"
 							value={ character.name ?? "" }
 							onCommit={ (name) => run({ type: "setProfile", name }) }
 						/>
+						<span className="shrink-0 text-sm font-medium opacity-70">
+							{ classLine ? `${classLine} · ` : "" }Level { character.level }
+						</span>
 					</div>
-					<label
-						style={ {
-							width: "100%",
-							textAlign: "right",
-							textTransform: "uppercase",
-							fontSize: "11px",
-						} }
-					>
-						Character Name
-					</label>
-				</div>
-				<div className="col-md-9 pr-2 pl-2 flex ">
-					<div className="d-and-d-attribute-collection pr-3 pl-3">
-						<div className="row pl-3 pr-3 flex w-fit">
-							<div className="col-md-3 col-6 pl-0 pr-0">
-								<input
-									type="text"
-									readOnly
-									value={
-										character.classes.length
-											? character.classes
-													.map((entry) =>
-														entry.subclass
-															? `${entry.class} (${entry.subclass})`
-															: entry.class,
-													)
-													.join(" / ")
-											: " " + character.level
-									}
-								/>
-								<label>Class & Level</label>
-							</div>
-							<div className="col-md-3 col-6 pl-0 pr-0">
-								<input
-									type="text"
-									readOnly
-									value={ character.background?.name ?? "" }
-								/>
-								<label>Background</label>
-							</div>
-							<div className="col-md-3 col-6 pl-0 pr-0">
-								<DraftInput
-									aria-label="Player name"
-									type="text"
-									value={ character.playerName ?? "" }
-									onCommit={ (playerName) => run({ type: "setProfile", playerName }) }
-								/>
-								<label>Player Name</label>
-							</div>
-						</div>
-						<div className="row pl-3 pr-3 flex">
-							<div className="col-md-3 col-6 pl-0 pr-0 w-72">
-								<input
-									type="text"
-									readOnly
-									value={ character.race ? character.race.name : "" }
-								/>
-								<label>Race</label>
-							</div>
-							<div className="col-md-6 col-7 pl-0 pr-0">
-								<AlignmentGrid
-									value={ character.alignment ?? "" }
-									onChange={ (alignment) => run({ type: "setProfile", alignment }) }
-								/>
-								<label>Alignment</label>
-							</div>
-							<div className="col-md-3 col-6 pl-0 pr-0">
-								<DraftInput
-									aria-label="Experience points"
-									type="text"
-									value={ character.experiencePoints ? character.experiencePoints : 0 }
-									onCommit={ (value) => {
-										const parsed = Math.max(0, Math.floor(Number(value)));
-										if (Number.isFinite(parsed)) {
-											run({ type: "setProfile", experiencePoints: parsed });
-										}
-									} }
-								/>
-								<label>Experience Points</label>
-							</div>
-						</div>
+					<div className="hidden items-center gap-3 text-xs opacity-60 md:flex">
+						<span>{ character.race ? character.race.name : "" }</span>
+						{ character.background?.name ? <span>·</span> : null }
+						<span>{ character.background?.name ?? "" }</span>
+					</div>
+					<div className="ml-auto flex items-center gap-2">
+						<SheetToolbar onLevelUp={ () => setShowLevelUp(true) } />
 					</div>
 				</div>
-			</div>
+			</header>
 
-			<div className="grid gap-4">
-				<div className="flex justify-center grow">
-					<div className="col-md-4 pr-10 flex flex-col">
-						<div className="row flex items-center justify-center">
-							<div className="col-4 pr-6">
-								<div className="d-and-d-box gray">
-									<StatBox
-										label="Strength"
-										name="str"
-										defaultValue={ character.baseStats.strength }
-									/>
-									<StatBox
-										label="Dexterity"
-										name="dex"
-										defaultValue={ character.baseStats.dexterity }
-									/>
-									<StatBox
-										label="Constitution"
-										name="con"
-										defaultValue={ character.baseStats.constitution }
-									/>
-									<StatBox
-										label="Intelligence"
-										name="int"
-										defaultValue={ character.baseStats.intelligence }
-									/>
-									<StatBox
-										label="Wisdom"
-										name="wis"
-										defaultValue={ character.baseStats.wisdom }
-									/>
-									<StatBox
-										label="Charisma"
-										name="cha"
-										defaultValue={ character.baseStats.charisma }
-									/>
-								</div>
+			<main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+				<Panel className="mb-4">
+					<div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+						<Field label="Player Name">
+							<DraftInput
+								aria-label="Player name"
+								type="text"
+								className={ fieldClass }
+								value={ character.playerName ?? "" }
+								onCommit={ (playerName) => run({ type: "setProfile", playerName }) }
+							/>
+						</Field>
+						<div className="flex flex-col gap-1">
+							<span className="text-[11px] font-semibold uppercase tracking-wider opacity-60">Alignment</span>
+							<AlignmentGrid
+								value={ character.alignment ?? "" }
+								onChange={ (alignment) => run({ type: "setProfile", alignment }) }
+							/>
+						</div>
+						<Field label="Experience Points">
+							<DraftInput
+								aria-label="Experience points"
+								type="text"
+								className={ `${fieldClass} w-28` }
+								value={ character.experiencePoints ? character.experiencePoints : 0 }
+								onCommit={ (value) => {
+									const parsed = Math.max(0, Math.floor(Number(value)));
+									if (Number.isFinite(parsed)) {
+										run({ type: "setProfile", experiencePoints: parsed });
+									}
+								} }
+							/>
+						</Field>
+					</div>
+				</Panel>
+
+				<div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+					{/* Left: abilities and proficiencies */}
+					<div className="flex flex-col gap-4 xl:col-span-3">
+						<Panel title="Ability Scores">
+							<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-2">
+								<StatBox label="Strength" name="str" defaultValue={ character.baseStats.strength } />
+								<StatBox label="Dexterity" name="dex" defaultValue={ character.baseStats.dexterity } />
+								<StatBox label="Constitution" name="con" defaultValue={ character.baseStats.constitution } />
+								<StatBox label="Intelligence" name="int" defaultValue={ character.baseStats.intelligence } />
+								<StatBox label="Wisdom" name="wis" defaultValue={ character.baseStats.wisdom } />
+								<StatBox label="Charisma" name="cha" defaultValue={ character.baseStats.charisma } />
 							</div>
-							<div className="col-8">
+						</Panel>
+
+						<Panel title="At a Glance">
+							<div className="flex flex-col gap-2">
 								<StatRow
 									label="Inspiration"
 									name="inspiration"
 									defaultValue={ character.inspiration ? "X" : "O" }
 								/>
 								<StatRow
-									classes="rounded"
 									label="Proficiency Bonus"
 									name="proficiencyBonus"
 									defaultValue={ calculateProficiencyBonus(character.level) }
 								/>
-								<div className="d-and-d-box">
-									<div style={ { textAlign: "left" } }>
-										{ ( [
-											[ "strength", "Strength" ],
-											[ "dexterity", "Dexterity" ],
-											[ "constitution", "Constitution" ],
-											[ "intelligence", "Intelligence" ],
-											[ "wisdom", "Wisdom" ],
-											[ "charisma", "Charisma" ],
-										] as const ).map(([ stat, label ]) => (
-											<Skill
-												key={ stat }
-												label={ label }
-												targetSkill={ character.savingThrows[ stat ] }
-												defaultValue={ String(calculateSavingThrow(character, stat)) }
-												onRoll={ (mode) => addRoll(rollSavingThrow(character, stat, mode)) }
-											/>
-										)) }
-									</div>
-									<label
-										className="d-and-d-title"
-										style={ { marginTop: "10px" } }
-									>
-										Saving Throws
-									</label>
-								</div>
-								<div className="d-and-d-box">
-									<div style={ { textAlign: "left" } }>
-										{ Object.entries(skillStatMap).map(([ skill ]) => (
-											<Skill
-												key={ skill }
-												label={ camelCaseToTitleCase(skill) }
-												targetSkill={ character.skills[ skill as SkillName ] }
-												defaultValue={
-													calculateSkillModifier(character, skill as SkillName)
-												}
-												onRoll={ (mode) =>
-													addRoll(rollSkillCheck(character, skill as SkillName, mode))
-												}
-											/>
-										)) }
-									</div>
-									<label
-										className="d-and-d-title"
-										style={ { marginTop: "10px" } }
-									>
-										Skills
-									</label>
-								</div>
+								<StatRow
+									label="Passive Wisdom (Perception)"
+									name="passivePerception"
+									defaultValue={ String(calculateSkillModifier(character, "perception") + 10) }
+								/>
 							</div>
-						</div>
-						<div className="mt-2">
-							<StatRow
-								classes="rounded rounded-sides"
-								label="Passive Wisdom (Perception)"
-								name="passivePerception"
-								defaultValue={ String(
-									calculateSkillModifier(character, "perception") + 10
-								) }
-							/>
-						</div>
-						<div className="d-and-d-box d-and-d-textarea mt-4 flex flex-col grow">
+						</Panel>
+
+						<Panel title="Other Proficiencies & Languages" className="flex grow flex-col">
 							<textarea
+								aria-label="Other proficiencies and languages"
 								value={
 									character.proficiencies
 										? Object.entries(character.proficiencies)
@@ -322,259 +237,193 @@ export default function DnDCharacterStatsSheet() {
 										: "Nothing"
 								}
 								readOnly
-								rows={ 12 }
-								className="grow"
+								rows={ 10 }
+								className="grow resize-none rounded-lg border border-base-300 bg-base-100 p-2 text-xs leading-relaxed outline-none"
 							/>
-							<label className="d-and-d-title" style={ { marginTop: "10px" } }>
-								Other Proficiencies & Languages
-							</label>
-						</div>
+						</Panel>
 					</div>
-					<div className="w-1/2 flex flex-col ">
-						<div className="flex">
-							<div className="d-and-d-box gray mr-4 flex flex-col w-2/3">
-								<div className="row flex">
-									<div className="col-4">
-										<StatBox2
-											classes="shield"
-											labelTop="Armour"
-											label="Class"
-											name="ac"
-											defaultValue={ calculateAC(character) }
-										/>
-									</div>
-									<div className="col-4  pl-2">
-										<StatBox2
-											label="Initiative"
-											name="init"
-											defaultValue={
-												calculateInitiative(character) > 0
-													? "+" + calculateInitiative(character)
-													: ""
-											}
-										/>
-									</div>
-									<div className="col-4 pl-2">
-										<StatBox2
-											label="Speed"
-											name="speed"
-											defaultValue={ character.speed.walk }
-										/>
-									</div>
-								</div>
-								<div
-									className="d-and-d-box white"
-									style={ {
-										borderRadius: "8px 8px 0 0",
-										marginBottom: "5px",
-										paddingBottom: "5px",
-									} }
-								>
-									<div className="d-and-d-gray-text">
-										<label style={ { width: "95px" } }>Hit Point Maximum</label>
+
+					{/* Center: combat */}
+					<div className="flex flex-col gap-4 xl:col-span-5">
+						<div className="grid grid-cols-3 gap-2">
+							<StatBox2
+								labelTop="Armor Class"
+								name="ac"
+								defaultValue={ calculateAC(character) }
+							/>
+							<StatBox2
+								label="Initiative"
+								name="init"
+								defaultValue={
+									calculateInitiative(character) > 0
+										? "+" + calculateInitiative(character)
+										: calculateInitiative(character)
+								}
+							/>
+							<StatBox2
+								label="Speed"
+								name="speed"
+								defaultValue={ character.speed.walk }
+							/>
+						</div>
+
+						<Panel title="Hit Points">
+							<div className="flex flex-col gap-3">
+								<div className="flex flex-wrap items-end justify-between gap-4">
+									<div className="flex flex-col gap-1">
+										<span className="text-[11px] font-semibold uppercase tracking-wider opacity-60">Current HP</span>
 										<DraftInput
-											aria-label="Hit point maximum"
+											aria-label="Current hit points"
 											type="text"
-											style={ { width: "calc(100% - 95px)" } }
-											className="d-and-d-linput"
-											value={ character.hitPoints ? character.hitPoints.max : "" }
+											className="w-24 border-b-2 border-base-300 bg-transparent text-4xl font-bold tabular-nums outline-none transition-colors focus:border-primary"
+											value={ character.hitPoints ? character.hitPoints.current : "" }
 											onCommit={ (value) => {
-												const max = Math.max(1, Math.floor(Number(value)));
-												if (Number.isFinite(max)) {
-													run({ type: "setHitPoints", max });
+												const current = Math.max(0, Math.floor(Number(value)));
+												if (Number.isFinite(current)) {
+													run({ type: "setHitPoints", current });
 												}
 											} }
 										/>
 									</div>
-									<DraftInput
-										aria-label="Current hit points"
-										type="text"
-										className="d-and-d-cinput"
-										value={ character.hitPoints ? character.hitPoints.current : "" }
-										onCommit={ (value) => {
-											const current = Math.max(0, Math.floor(Number(value)));
-											if (Number.isFinite(current)) {
-												run({ type: "setHitPoints", current });
-											}
-										} }
-									/>
-									<label className="d-and-d-title" style={ { marginTop: "5px" } }>
-										Current Hit Points
-									</label>
+									<div className="flex gap-4">
+										<Field label="Max HP">
+											<DraftInput
+												aria-label="Hit point maximum"
+												type="text"
+												className={ `${fieldClass} w-20 text-center font-semibold tabular-nums` }
+												value={ character.hitPoints ? character.hitPoints.max : "" }
+												onCommit={ (value) => {
+													const max = Math.max(1, Math.floor(Number(value)));
+													if (Number.isFinite(max)) {
+														run({ type: "setHitPoints", max });
+													}
+												} }
+											/>
+										</Field>
+										<Field label="Temp HP">
+											<DraftInput
+												aria-label="Temporary hit points"
+												type="text"
+												className={ `${fieldClass} w-20 text-center font-semibold tabular-nums` }
+												value={ character.hitPoints.temporary ? character.hitPoints.temporary : 0 }
+												onCommit={ (value) => {
+													const temporary = Math.max(0, Math.floor(Number(value)));
+													if (Number.isFinite(temporary)) {
+														run({ type: "setHitPoints", temporary });
+													}
+												} }
+											/>
+										</Field>
+									</div>
 								</div>
-								<div
-									className="d-and-d-box white mb-2"
-									style={ { borderRadius: "0 0 8px 8px", paddingBottom: "5px" } }
-								>
-									<DraftInput
-										aria-label="Temporary hit points"
-										type="text"
-										className="d-and-d-cinput"
-										value={ character.hitPoints.temporary ? character.hitPoints.temporary : 0 }
-										onCommit={ (value) => {
-											const temporary = Math.max(0, Math.floor(Number(value)));
-											if (Number.isFinite(temporary)) {
-												run({ type: "setHitPoints", temporary });
-											}
-										} }
-									/>
-									<label className="d-and-d-title" style={ { marginTop: "5px" } }>
-										Temporary Hit Points
-									</label>
-								</div>
-								<div className="mb-2 flex flex-wrap items-center gap-1">
+								<div className="flex flex-wrap items-center gap-2">
 									<label className="sr-only" htmlFor="hp-amount">Amount</label>
 									<input
 										id="hp-amount"
 										type="number"
 										min={ 0 }
-										className="input input-bordered input-xs w-20"
+										className="input input-bordered input-sm w-24 tabular-nums"
 										value={ hpAmount }
 										onChange={ (event) => setHpAmount(event.target.value) }
 									/>
 									<button
 										type="button"
-										className="btn btn-xs btn-error"
+										className="btn btn-sm btn-error"
 										onClick={ () => run({ type: "damage", amount: hpDelta }) }
 									>
 										Damage
 									</button>
 									<button
 										type="button"
-										className="btn btn-xs btn-success"
+										className="btn btn-sm btn-success"
 										onClick={ () => run({ type: "heal", amount: hpDelta }) }
 									>
 										Heal
 									</button>
 								</div>
-								<div className="row mt-1 flex">
-									<div className="col-6 pr-1">
-										<div
-											className="d-and-d-box white mb-0"
-											style={ { paddingBottom: "5px" } }
-										>
-											{ character.hitDice && Object.keys(character.hitDice).length > 0 ? (
-												Object.entries(character.hitDice).map(([ diceType, diceData ]) => (
-													<div key={ diceType } style={ { marginBottom: "8px" } }>
-														<div className="d-and-d-gray-text">
-															<label style={ { width: "25px" } }>Total</label>
-															<DraftInput
-																aria-label={ `Total ${ diceType } hit dice` }
-																type="text"
-																style={ { width: "calc(100% - 25px)" } }
-																className="d-and-d-linput"
-																value={ diceData.total }
-																onCommit={ (value) => {
-																	const total = Math.max(0, Math.floor(Number(value)));
-																	if (Number.isFinite(total)) {
-																		run({ type: "setHitDice", diceType, total });
-																	}
-																} }
-															/>
-														</div>
-														<DraftInput
-															aria-label={ `Used ${ diceType } hit dice` }
-															type="text"
-															className="d-and-d-cinput"
-															value={ diceData.used }
-															onCommit={ (value) => {
-																const used = Math.max(0, Math.floor(Number(value)));
-																if (Number.isFinite(used)) {
-																	run({ type: "setHitDice", diceType, used });
-																}
-															} }
-														/>
-														<label
-															className="d-and-d-title"
-															style={ { marginTop: "5px" } }
-														>
-															Hit Dice ({ diceType })
-														</label>
-													</div>
-												))
-											) : (
-												<div>
-													<div className="d-and-d-gray-text">
-														<label style={ { width: "25px" } }>Total</label>
-														<input
-															type="text"
-															style={ { width: "calc(100% - 25px)" } }
-															className="d-and-d-linput"
-															defaultValue="0"
-														/>
-													</div>
-													<input
-														type="text"
-														className="d-and-d-cinput"
-														defaultValue="0"
-													/>
-													<label
-														className="d-and-d-title"
-														style={ { marginTop: "5px" } }
-													>
-														Hit Dice
-													</label>
-												</div>
-											) }
-										</div>
-									</div>
-									<div className="col-6 pl-1 flex-1 text-center">
-										<div
-											className="d-and-d-box white mb-0"
-											style={ { paddingBottom: "5px" } }
-										>
-											<DeathSave
-												classes="d-and-d-save-success"
-												label="Successes"
-												name="deathsaveSuccesses"
-												value={ character.deathSaves?.successes ?? 0 }
-												onChange={ (_name, successes) => {
-													run({ type: "setDeathSaves", successes });
-												} }
-											/>
-											<DeathSave
-												classes="d-and-d-save-failure"
-												label="Failures"
-												name="deathsaveFailures"
-												value={ character.deathSaves?.failures ?? 0 }
-												onChange={ (_name, failures) => {
-													run({ type: "setDeathSaves", failures });
-												} }
-											/>
-											<label
-												className="d-and-d-title"
-												style={ { marginTop: "6px" } }
-											>
-												Death Saves
-											</label>
-										</div>
-									</div>
-								</div>
 							</div>
-							<div className="d-and-d-box gray grow flex flex-col ">
+						</Panel>
+
+						<div className="grid gap-4 sm:grid-cols-2">
+							<Panel title="Hit Dice">
+								{ character.hitDice && Object.keys(character.hitDice).length > 0 ? (
+									<div className="flex flex-col gap-2">
+										{ Object.entries(character.hitDice).map(([ diceType, diceData ]) => (
+											<div key={ diceType } className="flex items-center justify-between gap-3">
+												<span className="text-sm font-semibold">{ diceType }</span>
+												<div className="flex items-center gap-1 text-xs opacity-70">
+													<span>Used</span>
+													<DraftInput
+														aria-label={ `Used ${ diceType } hit dice` }
+														type="text"
+														className={ `${fieldClass} w-14 text-center tabular-nums` }
+														value={ diceData.used }
+														onCommit={ (value) => {
+															const used = Math.max(0, Math.floor(Number(value)));
+															if (Number.isFinite(used)) {
+																run({ type: "setHitDice", diceType, used });
+															}
+														} }
+													/>
+													<span className="ml-1">Total</span>
+													<DraftInput
+														aria-label={ `Total ${ diceType } hit dice` }
+														type="text"
+														className={ `${fieldClass} w-14 text-center tabular-nums` }
+														value={ diceData.total }
+														onCommit={ (value) => {
+															const total = Math.max(0, Math.floor(Number(value)));
+															if (Number.isFinite(total)) {
+																run({ type: "setHitDice", diceType, total });
+															}
+														} }
+													/>
+												</div>
+											</div>
+										)) }
+									</div>
+								) : (
+									<p className="text-sm opacity-60">No hit dice recorded.</p>
+								) }
+							</Panel>
+
+							<Panel title="Death Saves">
+								<div className="flex flex-col gap-3">
+									<DeathSave
+										tone="success"
+										label="Successes"
+										name="deathsaveSuccesses"
+										value={ character.deathSaves?.successes ?? 0 }
+										onChange={ (_name, successes) => {
+											run({ type: "setDeathSaves", successes });
+										} }
+									/>
+									<DeathSave
+										tone="failure"
+										label="Failures"
+										name="deathsaveFailures"
+										value={ character.deathSaves?.failures ?? 0 }
+										onChange={ (_name, failures) => {
+											run({ type: "setDeathSaves", failures });
+										} }
+									/>
+								</div>
+							</Panel>
+						</div>
+
+						<Panel title="Personality" className="flex grow flex-col">
+							<div className="grid flex-1 gap-3 sm:grid-cols-2">
 								{ ( [
 									[ "personalityTraits", "Personality Traits" ],
 									[ "ideals", "Ideals" ],
 									[ "bonds", "Bonds" ],
 									[ "flaws", "Flaws" ],
-								] as [ TextFieldKey, string ][] ).map(([ field, label ], index, entries) => (
-									<div
-										key={ field }
-										className="d-and-d-box white flex flex-col flex-1"
-										style={ {
-											borderRadius: index === 0
-												? "8px 8px 0 0"
-												: index === entries.length - 1
-													? "0 0 8px 8px"
-													: "0 0 0 0",
-											marginBottom: index === entries.length - 1 ? "0px" : "5px",
-											paddingTop: "1px",
-											paddingBottom: "5px",
-										} }
-									>
+								] as [ TextFieldKey, string ][] ).map(([ field, label ]) => (
+									<Field key={ field } label={ label }>
 										<DraftTextarea
 											aria-label={ label }
-											className="grow"
+											rows={ 3 }
+											className={ `${fieldClass} min-h-20 grow resize-none leading-relaxed` }
 											value={ (character[ field ] ?? []).join("\n") }
 											onCommit={ (text) =>
 												run({
@@ -584,20 +433,57 @@ export default function DnDCharacterStatsSheet() {
 												})
 											}
 										/>
-										<label className="d-and-d-title">{ label }</label>
-									</div>
+									</Field>
 								)) }
 							</div>
-						</div>
-						<div className="">
-							<MainBox />
-						</div>
+						</Panel>
+					</div>
+
+					{/* Right: saves and skills */}
+					<div className="flex flex-col gap-4 xl:col-span-4">
+						<Panel title="Saving Throws">
+							<div className="flex flex-col gap-0.5">
+								{ ( [
+									[ "strength", "Strength" ],
+									[ "dexterity", "Dexterity" ],
+									[ "constitution", "Constitution" ],
+									[ "intelligence", "Intelligence" ],
+									[ "wisdom", "Wisdom" ],
+									[ "charisma", "Charisma" ],
+								] as const ).map(([ stat, label ]) => (
+									<Skill
+										key={ stat }
+										label={ label }
+										targetSkill={ character.savingThrows[ stat ] }
+										defaultValue={ String(calculateSavingThrow(character, stat)) }
+										onRoll={ (mode) => addRoll(rollSavingThrow(character, stat, mode)) }
+									/>
+								)) }
+							</div>
+						</Panel>
+
+						<Panel title="Skills">
+							<div className="flex flex-col gap-0.5">
+								{ Object.entries(skillStatMap).map(([ skill ]) => (
+									<Skill
+										key={ skill }
+										label={ camelCaseToTitleCase(skill) }
+										targetSkill={ character.skills[ skill as SkillName ] }
+										defaultValue={ calculateSkillModifier(character, skill as SkillName) }
+										onRoll={ (mode) => addRoll(rollSkillCheck(character, skill as SkillName, mode)) }
+									/>
+								)) }
+							</div>
+						</Panel>
 					</div>
 				</div>
-				<div>
-					{ focusItem && <FocusCol /> }
+
+				<div className="mt-4">
+					<MainBox />
 				</div>
-			</div>
+
+				{ focusItem && <FocusCol /> }
+			</main>
 		</div>
 	);
 }

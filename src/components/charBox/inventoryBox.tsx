@@ -38,11 +38,13 @@ export default function InventoryBox() {
     }
 
     return (
-        <div>
+        <div className="flex flex-col gap-3">
             <CurrencyPanel />
-            <button type="button" className="btn" onClick={ () => setShowItemPicker(true) }>
-                Add Item
-            </button>
+            <div>
+                <button type="button" className="btn btn-sm btn-primary" onClick={ () => setShowItemPicker(true) }>
+                    Add Item
+                </button>
+            </div>
 
             { showItemPicker && (
                 <ItemPicker
@@ -55,105 +57,112 @@ export default function InventoryBox() {
                 />
             ) }
 
-            <table style={ { width: "100%", borderCollapse: "collapse" } }>
-                <thead>
-                    <tr>
-                        <th style={ { textAlign: "left", padding: "0.1rem", borderBottom: "1px solid #ccc" } }>Equipped</th>
-                        <th style={ { textAlign: "left", padding: "0.1rem", borderBottom: "1px solid #ccc" } }>Name</th>
-                        <th style={ { textAlign: "left", padding: "0.1rem", borderBottom: "1px solid #ccc" } }>Qty</th>
-                        <th style={ { textAlign: "left", padding: "0.1rem", borderBottom: "1px solid #ccc" } }>Weight</th>
-                        <th style={ { textAlign: "left", padding: "0.1rem", borderBottom: "1px solid #ccc" } }>Cost(GP)</th>
-                        <th style={ { textAlign: "left", padding: "0.1rem", borderBottom: "1px solid #ccc" } }>Notes</th>
-                        <th style={ { textAlign: "left", padding: "0.1rem", borderBottom: "1px solid #ccc" } }></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    { Object.entries(character.equipment ?? {}).map(([ itemKey, item ]) => {
-                        const typedItem = {
-                            ...item,
-                            itemType: (item as Item & { itemType?: string }).itemType || "miscellaneous"
-                        } as ItemType;
+            <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                    <thead className="text-[11px] uppercase tracking-wider opacity-60">
+                        <tr className="border-b border-base-300">
+                            <th className="px-2 py-2 font-semibold">Equipped</th>
+                            <th className="px-2 py-2 font-semibold">Name</th>
+                            <th className="px-2 py-2 font-semibold">Qty</th>
+                            <th className="px-2 py-2 font-semibold">Weight</th>
+                            <th className="px-2 py-2 font-semibold">Cost (GP)</th>
+                            <th className="px-2 py-2 font-semibold">Notes</th>
+                            <th className="px-2 py-2" />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        { Object.entries(character.equipment ?? {}).map(([ itemKey, item ]) => {
+                            const typedItem = {
+                                ...item,
+                                itemType: (item as Item & { itemType?: string }).itemType || "miscellaneous"
+                            } as ItemType;
 
-                        return (
-                            <tr key={ itemKey } >
-                                <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee" } }>
-                                    { "equipped" in item ? (
-                                        <input
-                                            type="checkbox"
-                                            aria-label={ `Equip ${item.name ?? itemKey}` }
-                                            className="checkbox"
-                                            checked={ !!item.equipped }
-                                            onChange={ () => run({
-                                                type: "setItemEquipped",
-                                                key: itemKey,
-                                                equipped: !item.equipped,
-                                            }) }
-                                        />
-                                    ) : (
-                                        <span style={ { color: "#999" } }>—</span>
-                                    ) }
-                                </td>
-                                <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee" } } className="cursor-pointer" onClick={ () => setFocusItem(typedItem, itemKey) }>
-                                    { item.name ?? itemKey }
-                                </td>
-                                <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee", color: "#666", fontSize: "0.95em", display: "flex", alignItems: "center", gap: "0.25rem" } }>
-                                    <button
-                                        type="button"
-                                        style={ { padding: "0 0.4em", cursor: "pointer" } }
-                                        aria-label="Decrease quantity"
-                                        className="btn"
-                                        disabled={ item.quantity === 1 || item.quantity === undefined }
-                                        onClick={ () => {
-                                            if (item.quantity && item.quantity > 1) {
-                                                run({
-                                                    type: "updateItemQuantity",
+                            return (
+                                <tr key={ itemKey } className="border-b border-base-200 last:border-b-0 hover:bg-base-200/50">
+                                    <td className="px-2 py-2">
+                                        { "equipped" in item ? (
+                                            <input
+                                                type="checkbox"
+                                                aria-label={ `Equip ${item.name ?? itemKey}` }
+                                                className="checkbox checkbox-sm"
+                                                checked={ !!item.equipped }
+                                                onChange={ () => run({
+                                                    type: "setItemEquipped",
                                                     key: itemKey,
-                                                    quantity: item.quantity - 1,
-                                                });
-                                            }
-                                        } }
-                                    >-</button>
-                                    { item.quantity !== undefined ? `x${item.quantity}` : "" }
-                                    <button
-                                        type="button"
-                                        style={ { padding: "0 0.4em", cursor: "pointer" } }
-                                        aria-label="Increase quantity"
-                                        className="btn"
-                                        onClick={ () => {
-                                            run({
-                                                type: "updateItemQuantity",
-                                                key: itemKey,
-                                                quantity: (item.quantity ?? 1) + 1,
-                                            });
-                                        } }
-                                    >+</button>
-                                </td>
-                                <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee", color: "#666", fontSize: "0.95em" } }>
-                                    { item.weight !== undefined ? `${item.weight} lb` : "" }
-                                </td>
-                                <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee", color: "#666", fontSize: "0.95em" } }>
-                                    { item.value !== undefined ? `${item.value} gp` : "" }
-                                </td>
-                                <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee", color: "#888", fontSize: "0.95em", fontStyle: "italic" } }>
-                                    { item.notes || "" }
-                                </td>
-                                <td style={ { padding: "0.5rem", borderBottom: "1px solid #eee" } }>
-                                    <button
-                                        type="button"
-                                        style={ { color: "#c00", background: "none", border: "none", cursor: "pointer", fontWeight: "bold" } }
-                                        aria-label="Remove item"
-                                        onClick={ () => {
-                                            if (confirm(`Are you sure you want to delete ${itemKey}?`)) {
-                                                run({ type: "removeItem", key: itemKey });
-                                            }
-                                        } }
-                                    >✕</button>
-                                </td>
-                            </tr>
-                        );
-                    }) }
-                </tbody>
-            </table>
+                                                    equipped: !item.equipped,
+                                                }) }
+                                            />
+                                        ) : (
+                                            <span className="opacity-40">—</span>
+                                        ) }
+                                    </td>
+                                    <td
+                                        className="cursor-pointer px-2 py-2 font-medium hover:text-primary"
+                                        onClick={ () => setFocusItem(typedItem, itemKey) }
+                                    >
+                                        { item.name ?? itemKey }
+                                    </td>
+                                    <td className="px-2 py-2">
+                                        <div className="flex items-center gap-1 text-xs opacity-80">
+                                            <button
+                                                type="button"
+                                                className="btn btn-ghost btn-xs px-1"
+                                                aria-label="Decrease quantity"
+                                                disabled={ item.quantity === 1 || item.quantity === undefined }
+                                                onClick={ () => {
+                                                    if (item.quantity && item.quantity > 1) {
+                                                        run({
+                                                            type: "updateItemQuantity",
+                                                            key: itemKey,
+                                                            quantity: item.quantity - 1,
+                                                        });
+                                                    }
+                                                } }
+                                            >-</button>
+                                            <span className="min-w-6 text-center tabular-nums">
+                                                { item.quantity !== undefined ? `x${item.quantity}` : "" }
+                                            </span>
+                                            <button
+                                                type="button"
+                                                className="btn btn-ghost btn-xs px-1"
+                                                aria-label="Increase quantity"
+                                                onClick={ () => {
+                                                    run({
+                                                        type: "updateItemQuantity",
+                                                        key: itemKey,
+                                                        quantity: (item.quantity ?? 1) + 1,
+                                                    });
+                                                } }
+                                            >+</button>
+                                        </div>
+                                    </td>
+                                    <td className="px-2 py-2 text-xs opacity-70">
+                                        { item.weight !== undefined ? `${item.weight} lb` : "" }
+                                    </td>
+                                    <td className="px-2 py-2 text-xs opacity-70">
+                                        { item.value !== undefined ? `${item.value} gp` : "" }
+                                    </td>
+                                    <td className="px-2 py-2 text-xs italic opacity-60">
+                                        { item.notes || "" }
+                                    </td>
+                                    <td className="px-2 py-2">
+                                        <button
+                                            type="button"
+                                            className="btn btn-ghost btn-xs text-error"
+                                            aria-label="Remove item"
+                                            onClick={ () => {
+                                                if (confirm(`Are you sure you want to delete ${itemKey}?`)) {
+                                                    run({ type: "removeItem", key: itemKey });
+                                                }
+                                            } }
+                                        >✕</button>
+                                    </td>
+                                </tr>
+                            );
+                        }) }
+                    </tbody>
+                </table>
+            </div>
         </div >
     );
 }

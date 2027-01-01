@@ -9,32 +9,21 @@ function StatBox2(props: {
 	labelTop?: React.ReactNode;
 	label?: React.ReactNode;
 }) {
-	let classes = "d-and-d-statbox type2";
-	if (props.classes) {
-		classes += " " + props.classes;
-	}
-
 	return (
-		<div>
-			<div className={ classes }>
-				<div className="d-and-d-statbox-modifier">
-					<input
-						type="text"
-						value={ props.defaultValue ? props.defaultValue : "0" }
-						readOnly
-					/>
-				</div>
-				{ props.labelTop != null ? (
-					<div>
-						<label className="label-top">{ props.labelTop }</label>
-					</div>
-				) : null }
-				{ props.label != null ? (
-					<div>
-						<label>{ props.label }</label>
-					</div>
-				) : null }
-			</div>
+		<div className={ `flex flex-col items-center justify-center rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-center ${props.classes ?? ""}` }>
+			{ props.labelTop != null ? (
+				<span className="text-[11px] font-semibold uppercase tracking-wider opacity-60">
+					{ props.labelTop }
+				</span>
+			) : null }
+			<span className="text-3xl font-bold tabular-nums">
+				{ props.defaultValue ? props.defaultValue : "0" }
+			</span>
+			{ props.label != null ? (
+				<span className="text-[11px] font-semibold uppercase tracking-wider opacity-60">
+					{ props.label }
+				</span>
+			) : null }
 		</div>
 	);
 }

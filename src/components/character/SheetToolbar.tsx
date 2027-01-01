@@ -7,15 +7,7 @@ export default function SheetToolbar({ onLevelUp }: { onLevelUp: () => void }) {
 	const atMaxLevel = record.character.level >= 20;
 
 	return (
-		<div className="mb-3 flex flex-wrap items-center gap-2">
-			<button
-				type="button"
-				className="btn btn-sm btn-primary"
-				onClick={ onLevelUp }
-				disabled={ atMaxLevel }
-			>
-				Level Up
-			</button>
+		<div className="flex flex-wrap items-center gap-2">
 			{ isBusy && <span className="text-xs opacity-70">Saving...</span> }
 			{ error && (
 				<div role="alert" className="alert alert-error py-1 text-sm">
@@ -25,6 +17,14 @@ export default function SheetToolbar({ onLevelUp }: { onLevelUp: () => void }) {
 					</button>
 				</div>
 			) }
+			<button
+				type="button"
+				className="btn btn-sm btn-primary"
+				onClick={ onLevelUp }
+				disabled={ atMaxLevel }
+			>
+				Level Up
+			</button>
 		</div>
 	);
 }

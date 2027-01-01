@@ -49,13 +49,19 @@ function ModifierValue({
 	}, [ menuOpen ]);
 
 	const display = value !== undefined && value !== null ? value : "";
-	if (!onRoll) return <input type="text" value={ display } readOnly />;
+	if (!onRoll) {
+		return (
+			<span className="min-w-9 rounded-md bg-base-300 px-2 py-0.5 text-center text-xs font-bold tabular-nums">
+				{ display }
+			</span>
+		);
+	}
 
 	return (
-		<span ref={ wrapRef } className="d-and-d-roll-wrap">
+		<span ref={ wrapRef } className="relative inline-block">
 			<button
 				type="button"
-				className="d-and-d-skill-roll"
+				className="min-w-9 cursor-pointer rounded-md bg-base-300 px-2 py-0.5 text-center text-xs font-bold tabular-nums transition-colors hover:bg-primary hover:text-primary-content"
 				aria-label={ `Roll ${ label }` }
 				aria-haspopup="menu"
 				aria-expanded={ menuOpen }
@@ -71,13 +77,16 @@ function ModifierValue({
 				{ display }
 			</button>
 			{ menuOpen ? (
-				<div role="menu" className="d-and-d-roll-menu">
+				<div
+					role="menu"
+					className="absolute top-full left-1/2 z-50 mt-1 min-w-28 -translate-x-1/2 rounded-lg border border-base-300 bg-base-100 p-1 shadow-lg"
+				>
 					{ ROLL_MODES.map(({ mode, label: modeLabel }) => (
 						<button
 							key={ mode }
 							type="button"
 							role="menuitem"
-							className="d-and-d-roll-menu-item"
+							className="block w-full cursor-pointer rounded px-2 py-1 text-left text-xs hover:bg-base-300"
 							onClick={ () => {
 								setMenuOpen(false);
 								onRoll(mode);
@@ -92,43 +101,37 @@ function ModifierValue({
 	);
 }
 
-export default function Skill({ className, label, defaultValue, hint, targetSkill, onRoll }: SkillProps) {
-	let classes = "d-and-d-skill";
-	if (className) {
-		classes += " " + className;
-	}
+function ProficiencyDot({ level }: { level: "none" | "half" | "proficient" | "expertise" }) {
+	const fill = level === "expertise"
+		? "border-primary bg-primary ring-2 ring-base-100 ring-inset"
+		: level === "proficient"
+			? "border-primary bg-primary"
+			: level === "half"
+				? "border-primary bg-[linear-gradient(to_right,var(--color-primary)_50%,transparent_50%)]"
+				: "border-base-content/40 bg-transparent";
+	return <span className={ `inline-block h-2.5 w-2.5 shrink-0 rounded-full border ${fill}` } />;
+}
 
-	//first check if targetSkill is skill or SavingThrowProficiencyLevel
+export default function Skill({ className, label, defaultValue, hint, targetSkill, onRoll }: SkillProps) {
 	const isSkill = (targetSkill as Skill).stat !== undefined;
-	if (isSkill) {
-		const skill = targetSkill as Skill;
-		return (
-			<div className={ classes }>
-				<div
-					className={
-						skill.proficient === "expertise"
-							? "d-and-d-skill-circle expertise"
-							: skill.proficient === "proficient"
-								? "d-and-d-skill-circle active"
-								: skill.proficient === "halfProficient"
-									? "d-and-d-skill-circle half"
-									: "d-and-d-skill-circle"
-					}
-				/>
-				<ModifierValue value={ defaultValue } label={ label } onRoll={ onRoll } />
-				<label>{ label }</label>
-				{ hint ? <span className="d-and-d-skill-hint">{ hint }</span> : null }
-			</div>
-		);
-	} else {
-		const savingThrow = targetSkill as SavingThrowProficiencyLevel;
-		return (
-			<div className={ classes }>
-				<div className={ savingThrow === "proficient" ? "d-and-d-skill-circle active" : "d-and-d-skill-circle" } />
-				<ModifierValue value={ defaultValue } label={ label } onRoll={ onRoll } />
-				<label>{ label }</label>
-				{ hint ? <span className="d-and-d-skill-hint">{ hint }</span> : null }
-			</div>
-		);
-	}
+	const proficiency = isSkill
+		? (targetSkill as Skill).proficient === "expertise"
+			? "expertise"
+			: (targetSkill as Skill).proficient === "proficient"
+				? "proficient"
+				: (targetSkill as Skill).proficient === "halfProficient"
+					? "half"
+					: "none"
+		: (targetSkill as SavingThrowProficiencyLevel) === "proficient"
+			? "proficient"
+			: "none";
+
+	return (
+		<div className={ `flex items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors hover:bg-base-300/50 ${className ?? ""}` }>
+			<ProficiencyDot level={ proficiency } />
+			<ModifierValue value={ defaultValue } label={ label } onRoll={ onRoll } />
+			<span className="flex-1 truncate">{ label }</span>
+			{ hint ? <span className="text-xs opacity-50">{ hint }</span> : null }
+		</div>
+	);
 }

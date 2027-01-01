@@ -7,23 +7,14 @@ function StatRow(props: {
 	name: string;
 	label: React.ReactNode;
 }) {
-	let classes = "d-and-d-statrow";
-	if (props.classes) {
-		classes += " " + props.classes;
-	}
-
 	return (
-		<div className={classes}>
-			<div className="d-and-d-statrow-value">
-				<input
-					type="text"
-					defaultValue={props.defaultValue ? props.defaultValue : ""}
-					readOnly // Added the readOnly attribute
-				/>
-			</div>
-			<div className="d-and-d-statrow-label text-8xl">
-				<label>{props.label}</label>
-			</div>
+		<div className={ `flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-100 px-3 py-2 ${props.classes ?? ""}` }>
+			<span className="text-xs font-semibold uppercase tracking-wide opacity-70">
+				{ props.label }
+			</span>
+			<span className="min-w-9 rounded-md bg-base-300 px-2 py-0.5 text-center text-sm font-bold tabular-nums">
+				{ props.defaultValue ? props.defaultValue : "" }
+			</span>
 		</div>
 	);
 }
