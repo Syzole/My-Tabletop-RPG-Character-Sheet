@@ -18,36 +18,32 @@ export default function CharacterFeatureBox() {
 
   const featureEntries = Object.entries(features);
   if (featureEntries.length === 0) {
-    return <div>No features available.</div>;
+    return <p className="text-sm opacity-60">No features available.</p>;
   }
   return (
-    <table className="min-w-full border border-gray-300 dark:border-gray-600 border-collapse text-left">
-      <thead>
-        <tr className="bg-gray-100 dark:bg-gray-800">
-          <th className="px-4 py-2 border-b border-gray-300 dark:border-gray-600 font-semibold w-1/4">
-            Feature
-          </th>
-          <th className="px-4 py-2 border-b border-gray-300 dark:border-gray-600 font-semibold">
-            Description
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {featureEntries.map(([name, feature]) => (
-          <tr
-            key={name}
-            className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700"
-            onClick={() => setFocusItem(feature, name)}
-          >
-            <td className="px-4 py-2 border-b border-gray-200 dark:border-gray-600 align-top font-medium whitespace-nowrap">
-              {name}
-            </td>
-            <td className="px-4 py-2 border-b border-gray-200 dark:border-gray-600 align-top">
-              {feature.description}
-            </td>
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="text-[11px] uppercase tracking-wider opacity-60">
+          <tr className="border-b border-base-300">
+            <th className="w-1/4 px-3 py-2 font-semibold">Feature</th>
+            <th className="px-3 py-2 font-semibold">Description</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          { featureEntries.map(([ name, feature ]) => (
+            <tr
+              key={ name }
+              className="cursor-pointer border-b border-base-200 transition-colors last:border-b-0 hover:bg-base-200/50"
+              onClick={ () => setFocusItem(feature, name) }
+            >
+              <td className="px-3 py-2 align-top font-medium">{ name }</td>
+              <td className="whitespace-pre-line px-3 py-2 align-top text-xs opacity-80">
+                { feature.description }
+              </td>
+            </tr>
+          )) }
+        </tbody>
+      </table>
+    </div>
   );
 }

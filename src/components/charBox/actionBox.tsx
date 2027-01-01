@@ -130,7 +130,7 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
         <div
             className={ `action-box ${classname || ""}` }
         >
-            <div className="tabs mb-5 tabs-box justify-between w-full " role="tablist" aria-label="Action filters">
+            <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Action filters">
                 { tabs.map((tab) => (
                     <button
                         type="button"
@@ -138,8 +138,10 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
                         role="tab"
                         aria-selected={ activeTab === tab }
                         className={ `
-                        tab px-6 py-3 transition-all duration-300 ease-in-out grow text-center
-                        ${activeTab === tab ? "tab-active" : "opacity-60"}
+                        cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors
+                        ${activeTab === tab
+                            ? "border-primary bg-primary/15 text-primary"
+                            : "border-base-300 opacity-70 hover:opacity-100"}
                         `}
                         onClick={ () => setActiveTab(tab) }
                     >
@@ -147,19 +149,25 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
                     </button>
                 )) }
             </div>
-            <div className="h-full">
-                <table className="table table-fixed w-full">
-                    <thead>
-                        <tr>
-                            <th className="px-4 py-2 w-2/6">Attack</th>
-                            <th className="px-4 py-2 w-1/6">Range</th>
-                            <th className="px-4 py-2 w-1/6">Hit/DC</th>
-                            <th className="px-4 py-2 w-1/6">Damage/Type</th>
-                            <th className="px-4 py-2 w-1/6">Notes</th>
+            <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                    <thead className="text-[11px] uppercase tracking-wider opacity-60">
+                        <tr className="border-b border-base-300">
+                            <th className="px-3 py-2 font-semibold w-2/6">Attack</th>
+                            <th className="px-3 py-2 font-semibold w-1/6">Range</th>
+                            <th className="px-3 py-2 font-semibold w-1/6">Hit/DC</th>
+                            <th className="px-3 py-2 font-semibold w-1/6">Damage/Type</th>
+                            <th className="px-3 py-2 font-semibold w-1/6">Notes</th>
                         </tr>
                     </thead>
                     <tbody>
-                        { filteredArray.map(([ name, item ], index) => (
+                        { filteredArray.length === 0 ? (
+                            <tr>
+                                <td colSpan={ 5 } className="px-3 py-6 text-center text-sm opacity-60">
+                                    Nothing here yet.
+                                </td>
+                            </tr>
+                        ) : filteredArray.map(([ name, item ], index) => (
                             <ActionTableRow key={ `${name}-${index}` } name={ name } target={ item } character={ character } />
                         )) }
                     </tbody>
