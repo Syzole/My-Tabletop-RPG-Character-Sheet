@@ -8,6 +8,7 @@ import { WeaponCategories, Weapons, WeaponProperties } from "@/types/weapon";
 import { calculateWeaponDamageBonus } from "@/utils/character";
 import { calculateSavingThrow, isSavingThrowProficient } from "@/utils/savingThrows";
 import {
+	rollAbilityCheck,
 	rollAttack,
 	rollFeatureDamage,
 	rollSavingThrow,
@@ -237,6 +238,31 @@ describe("saving throws", () => {
 
 		const natOne = rollSavingThrow(character, "wisdom", "normal", () => 0);
 		expect(natOne.flags).toEqual(["Natural 1"]);
+	});
+});
+
+describe("ability checks", () => {
+	it("rolls ability checks using the base stat modifier only", () => {
+		const character = makeRollCharacter({
+			savingThrows: { ...savingThrows, strength: "proficient" },
+			baseStats: { ...baseStats, strength: 16 },
+		});
+
+		expect(rollAbilityCheck(character, "strength", "normal", () => 0.5)).toEqual({
+			kind: "d20",
+			label: "Strength Check",
+			dice: [11],
+			modifier: 3,
+			total: 14,
+			natural: 11,
+			flags: [],
+		});
+
+		const advantage = rollAbilityCheck(character, "strength", "advantage", sequenceRng(0.2, 0.7));
+		expect(advantage.natural).toBe(15);
+		expect(advantage.total).toBe(18);
+
+		expect(rollAbilityCheck(character, "strength", "normal", () => 0).flags).toEqual(["Natural 1"]);
 	});
 });
 

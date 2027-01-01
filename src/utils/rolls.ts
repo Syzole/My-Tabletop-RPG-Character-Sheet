@@ -16,6 +16,7 @@ import {
 } from "@/utils/dice";
 import { calculateSavingThrow } from "@/utils/savingThrows";
 import { calculateSkillModifier } from "@/utils/skills";
+import { getModifier } from "@/utils/stats";
 import { camelCaseToTitleCase } from "@/utils/text";
 import { calculateSpellAttackBonus } from "@/utils/spell";
 
@@ -57,6 +58,26 @@ export function rollSkillCheck(
 	return {
 		kind: "d20",
 		label: camelCaseToTitleCase(skill),
+		dice,
+		modifier,
+		total: natural + modifier,
+		natural,
+		flags: naturalFlags(natural),
+	};
+}
+
+export function rollAbilityCheck(
+	character: Character,
+	stat: keyof Stats,
+	mode: RollMode = "normal",
+	rng: Rng = Math.random,
+): RollResult {
+	const modifier = getModifier(character.baseStats[stat]);
+	const { dice, natural } = rollD20(mode, rng);
+
+	return {
+		kind: "d20",
+		label: `${capitalize(stat)} Check`,
 		dice,
 		modifier,
 		total: natural + modifier,

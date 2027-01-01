@@ -10,7 +10,7 @@ import { calculateSavingThrow } from "@/utils/savingThrows";
 import { calculateSkillModifier } from "@/utils/skills";
 import { camelCaseToTitleCase } from "@/utils/text";
 import { calculateProficiencyBonus } from "@/utils/proficiency";
-import { rollSavingThrow, rollSkillCheck } from "@/utils/rolls";
+import { rollAbilityCheck, rollSavingThrow, rollSkillCheck } from "@/utils/rolls";
 import { ALIGNMENTS } from "@/constants/alignments";
 
 // Importing sub-components for the D&D character sheet
@@ -195,12 +195,42 @@ export default function DnDCharacterStatsSheet() {
 
 				<Panel title="Ability Scores" className="mb-3">
 					<div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-						<StatBox label="Strength" name="str" defaultValue={ character.baseStats.strength } />
-						<StatBox label="Dexterity" name="dex" defaultValue={ character.baseStats.dexterity } />
-						<StatBox label="Constitution" name="con" defaultValue={ character.baseStats.constitution } />
-						<StatBox label="Intelligence" name="int" defaultValue={ character.baseStats.intelligence } />
-						<StatBox label="Wisdom" name="wis" defaultValue={ character.baseStats.wisdom } />
-						<StatBox label="Charisma" name="cha" defaultValue={ character.baseStats.charisma } />
+						<StatBox
+							label="Strength"
+							name="str"
+							defaultValue={ character.baseStats.strength }
+							onRoll={ (mode) => addRoll(rollAbilityCheck(character, "strength", mode)) }
+						/>
+						<StatBox
+							label="Dexterity"
+							name="dex"
+							defaultValue={ character.baseStats.dexterity }
+							onRoll={ (mode) => addRoll(rollAbilityCheck(character, "dexterity", mode)) }
+						/>
+						<StatBox
+							label="Constitution"
+							name="con"
+							defaultValue={ character.baseStats.constitution }
+							onRoll={ (mode) => addRoll(rollAbilityCheck(character, "constitution", mode)) }
+						/>
+						<StatBox
+							label="Intelligence"
+							name="int"
+							defaultValue={ character.baseStats.intelligence }
+							onRoll={ (mode) => addRoll(rollAbilityCheck(character, "intelligence", mode)) }
+						/>
+						<StatBox
+							label="Wisdom"
+							name="wis"
+							defaultValue={ character.baseStats.wisdom }
+							onRoll={ (mode) => addRoll(rollAbilityCheck(character, "wisdom", mode)) }
+						/>
+						<StatBox
+							label="Charisma"
+							name="cha"
+							defaultValue={ character.baseStats.charisma }
+							onRoll={ (mode) => addRoll(rollAbilityCheck(character, "charisma", mode)) }
+						/>
 					</div>
 				</Panel>
 

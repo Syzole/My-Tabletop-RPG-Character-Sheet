@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import type { Skill } from "@/types/skills";
 import type { SavingThrowProficiencyLevel } from "@/types/savingThrows";
 import type { RollMode } from "@/utils/dice";
+import RollButton from "./RollButton";
 
 type SkillProps = {
 	className?: string;
@@ -12,93 +12,6 @@ type SkillProps = {
 	hint?: string;
 	targetSkill: Skill | SavingThrowProficiencyLevel;
 	onRoll?: (mode: RollMode) => void;
-}
-
-const ROLL_MODES: { mode: RollMode; label: string }[] = [
-	{ mode: "advantage", label: "Advantage" },
-	{ mode: "normal", label: "Natural" },
-	{ mode: "disadvantage", label: "Disadvantage" },
-];
-
-function ModifierValue({
-	value,
-	label,
-	onRoll,
-}: {
-	value?: string | number | null;
-	label: string;
-	onRoll?: (mode: RollMode) => void;
-}) {
-	const [ menuOpen, setMenuOpen ] = useState(false);
-	const wrapRef = useRef<HTMLSpanElement>(null);
-
-	useEffect(() => {
-		if (!menuOpen) return;
-		const closeOutside = (event: PointerEvent) => {
-			if (!wrapRef.current?.contains(event.target as Node)) setMenuOpen(false);
-		};
-		const closeOnEscape = (event: KeyboardEvent) => {
-			if (event.key === "Escape") setMenuOpen(false);
-		};
-		document.addEventListener("pointerdown", closeOutside);
-		document.addEventListener("keydown", closeOnEscape);
-		return () => {
-			document.removeEventListener("pointerdown", closeOutside);
-			document.removeEventListener("keydown", closeOnEscape);
-		};
-	}, [ menuOpen ]);
-
-	const display = value !== undefined && value !== null ? value : "";
-	if (!onRoll) {
-		return (
-			<span className="min-w-9 rounded-md bg-base-300 px-2 py-0.5 text-center text-xs font-bold tabular-nums">
-				{ display }
-			</span>
-		);
-	}
-
-	return (
-		<span ref={ wrapRef } className="relative inline-block">
-			<button
-				type="button"
-				className="min-w-9 cursor-pointer rounded-md bg-base-300 px-2 py-0.5 text-center text-xs font-bold tabular-nums transition-colors hover:bg-primary hover:text-primary-content"
-				aria-label={ `Roll ${ label }` }
-				aria-haspopup="menu"
-				aria-expanded={ menuOpen }
-				onClick={ () => {
-					setMenuOpen(false);
-					onRoll("normal");
-				} }
-				onContextMenu={ (event) => {
-					event.preventDefault();
-					setMenuOpen(true);
-				} }
-			>
-				{ display }
-			</button>
-			{ menuOpen ? (
-				<div
-					role="menu"
-					className="absolute top-full left-1/2 z-50 mt-1 min-w-28 -translate-x-1/2 rounded-lg border border-base-300 bg-base-100 p-1 shadow-lg"
-				>
-					{ ROLL_MODES.map(({ mode, label: modeLabel }) => (
-						<button
-							key={ mode }
-							type="button"
-							role="menuitem"
-							className="block w-full cursor-pointer rounded px-2 py-1 text-left text-xs hover:bg-base-300"
-							onClick={ () => {
-								setMenuOpen(false);
-								onRoll(mode);
-							} }
-						>
-							{ modeLabel }
-						</button>
-					)) }
-				</div>
-			) : null }
-		</span>
-	);
 }
 
 function ProficiencyDot({ level }: { level: "none" | "half" | "proficient" | "expertise" }) {
@@ -129,7 +42,12 @@ export default function Skill({ className, label, defaultValue, hint, targetSkil
 	return (
 		<div className={ `flex items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors hover:bg-base-300/50 ${className ?? ""}` }>
 			<ProficiencyDot level={ proficiency } />
-			<ModifierValue value={ defaultValue } label={ label } onRoll={ onRoll } />
+			<RollButton
+				value={ defaultValue }
+				label={ label }
+				onRoll={ onRoll }
+				className="min-w-9 rounded-md bg-base-300 px-2 py-0.5 text-center text-xs font-bold tabular-nums hover:bg-primary hover:text-primary-content"
+			/>
 			<span className="flex-1 truncate">{ label }</span>
 			{ hint ? <span className="text-xs opacity-50">{ hint }</span> : null }
 		</div>
