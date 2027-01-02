@@ -79,7 +79,7 @@ function SpellSlotBoxes({
                             }
                         }}
                         className={[
-                            "h-4 w-4 shrink-0 rounded-sm border transition-colors mr-1",
+                            "h-5 w-5 shrink-0 rounded-sm border transition-colors mr-1.5",
                             filled
                                 ? `cursor-pointer ${filledClassName}`
                                 : "cursor-default border-base-300 bg-base-100 opacity-80",
@@ -471,12 +471,12 @@ function SpellTable({
             </colgroup>
             <thead>
                 <tr className="border-base-200 [&>th]:font-medium [&>th]:text-xs [&>th]:uppercase [&>th]:tracking-wide [&>th]:text-base-content/60">
-                    <th className="px-3 py-2">Name</th>
-                    <th className="px-2 py-2">Time</th>
-                    <th className="px-2 py-2">Range</th>
-                    <th className="px-2 py-2">Hit / DC</th>
-                    <th className="px-2 py-2">Effect</th>
-                    <th className="px-3 py-2 text-right">Cast</th>
+                    <th className="px-3 py-3">Name</th>
+                    <th className="px-3 py-3">Time</th>
+                    <th className="px-3 py-3">Range</th>
+                    <th className="px-3 py-3">Hit / DC</th>
+                    <th className="px-3 py-3">Effect</th>
+                    <th className="px-3 py-3 text-right">Cast</th>
                 </tr>
             </thead>
             <tbody>
@@ -491,7 +491,7 @@ function SpellTable({
                             key={`${slotContext ?? "c"}-${spellKey}-${index}`}
                             className="border-base-200 hover:bg-base-200/30"
                         >
-                            <td className="px-3 py-2 align-top">
+                            <td className="px-3 py-3 align-top">
                                 <div className="font-medium">{spell.name}</div>
                                 {entry.freeCasts && (
                                     <div className="text-xs text-base-content/60">
@@ -501,16 +501,16 @@ function SpellTable({
                                     </div>
                                 )}
                             </td>
-                            <td className="px-2 py-2 align-top text-sm text-base-content/90">
+                            <td className="px-3 py-3 align-top text-sm text-base-content/90">
                                 {formatCastingTime(spell)}
                             </td>
-                            <td className="px-2 py-2 align-top text-sm text-base-content/90">
+                            <td className="px-3 py-3 align-top text-sm text-base-content/90">
                                 {formatSpellRange(spell)}
                             </td>
-                            <td className="px-2 py-2 align-top text-sm text-base-content/90">
+                            <td className="px-3 py-3 align-top text-sm text-base-content/90">
                                 {formatSpellHitOrDC(character, spellKey, spell)}
                             </td>
-                            <td className="px-2 py-2 align-top text-sm text-base-content/90 tabular-nums">
+                            <td className="px-3 py-3 align-top text-sm text-base-content/90 tabular-nums">
                                 {formatSpellEffect(
                                     spell,
                                     spell.damage
@@ -518,8 +518,8 @@ function SpellTable({
                                         : undefined,
                                 )}
                             </td>
-                            <td className="px-3 py-2 text-right align-top">
-                                <div className="flex flex-col items-end gap-1">
+                            <td className="px-3 py-3 text-right align-top">
+                                <div className="flex flex-wrap items-center justify-end gap-1.5">
                                     <CastButton
                                         spellcasting={spellcasting}
                                         spellKey={spellKey}

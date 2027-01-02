@@ -61,13 +61,13 @@ export default function InventoryBox() {
                 <table className="w-full text-left text-sm">
                     <thead className="text-[11px] uppercase tracking-wider opacity-60">
                         <tr className="border-b border-base-300">
-                            <th className="px-2 py-2 font-semibold">Equipped</th>
-                            <th className="px-2 py-2 font-semibold">Name</th>
-                            <th className="px-2 py-2 font-semibold">Qty</th>
-                            <th className="px-2 py-2 font-semibold">Weight</th>
-                            <th className="px-2 py-2 font-semibold">Cost (GP)</th>
-                            <th className="px-2 py-2 font-semibold">Notes</th>
-                            <th className="px-2 py-2" />
+                            <th className="px-3 py-2.5 font-semibold">Equipped</th>
+                            <th className="px-3 py-2.5 font-semibold">Name</th>
+                            <th className="px-3 py-2.5 font-semibold">Qty</th>
+                            <th className="px-3 py-2.5 font-semibold">Weight</th>
+                            <th className="px-3 py-2.5 font-semibold">Cost (GP)</th>
+                            <th className="px-3 py-2.5 font-semibold">Notes</th>
+                            <th className="px-3 py-2.5" />
                         </tr>
                     </thead>
                     <tbody>
@@ -79,7 +79,7 @@ export default function InventoryBox() {
 
                             return (
                                 <tr key={ itemKey } className="border-b border-base-200 last:border-b-0 hover:bg-base-200/50">
-                                    <td className="px-2 py-2">
+                                    <td className="px-3 py-2.5">
                                         { "equipped" in item ? (
                                             <input
                                                 type="checkbox"
@@ -97,16 +97,16 @@ export default function InventoryBox() {
                                         ) }
                                     </td>
                                     <td
-                                        className="cursor-pointer px-2 py-2 font-medium hover:text-primary"
+                                        className="cursor-pointer px-3 py-2.5 font-medium hover:text-primary"
                                         onClick={ () => setFocusItem(typedItem, itemKey) }
                                     >
                                         { item.name ?? itemKey }
                                     </td>
-                                    <td className="px-2 py-2">
-                                        <div className="flex items-center gap-1 text-xs opacity-80">
+                                    <td className="px-3 py-2.5">
+                                        <div className="flex items-center gap-1.5 text-xs opacity-80">
                                             <button
                                                 type="button"
-                                                className="btn btn-ghost btn-xs px-1"
+                                                className="btn btn-ghost btn-sm px-2"
                                                 aria-label="Decrease quantity"
                                                 disabled={ item.quantity === 1 || item.quantity === undefined }
                                                 onClick={ () => {
@@ -119,12 +119,12 @@ export default function InventoryBox() {
                                                     }
                                                 } }
                                             >-</button>
-                                            <span className="min-w-6 text-center tabular-nums">
+                                            <span className="min-w-7 text-center tabular-nums">
                                                 { item.quantity !== undefined ? `x${item.quantity}` : "" }
                                             </span>
                                             <button
                                                 type="button"
-                                                className="btn btn-ghost btn-xs px-1"
+                                                className="btn btn-ghost btn-sm px-2"
                                                 aria-label="Increase quantity"
                                                 onClick={ () => {
                                                     run({
@@ -136,16 +136,16 @@ export default function InventoryBox() {
                                             >+</button>
                                         </div>
                                     </td>
-                                    <td className="px-2 py-2 text-xs opacity-70">
+                                    <td className="px-3 py-2.5 text-xs opacity-70">
                                         { item.weight !== undefined ? `${item.weight} lb` : "" }
                                     </td>
-                                    <td className="px-2 py-2 text-xs opacity-70">
+                                    <td className="px-3 py-2.5 text-xs opacity-70">
                                         { item.value !== undefined ? `${item.value} gp` : "" }
                                     </td>
-                                    <td className="px-2 py-2 text-xs italic opacity-60">
+                                    <td className="px-3 py-2.5 text-xs italic opacity-60">
                                         { item.notes || "" }
                                     </td>
-                                    <td className="px-2 py-2">
+                                    <td className="px-3 py-2.5">
                                         <button
                                             type="button"
                                             className="btn btn-ghost btn-xs text-error"
