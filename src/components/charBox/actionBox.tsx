@@ -130,7 +130,7 @@ function ActionBoxContent({ character, classname }: { character: Character; clas
         <div
             className={ `action-box ${classname || ""}` }
         >
-            <div className="mb-3 flex flex-wrap gap-1" role="tablist" aria-label="Action filters">
+            <div className="mb-4 flex flex-wrap gap-1" role="tablist" aria-label="Action filters">
                 { tabs.map((tab) => (
                     <button
                         type="button"
@@ -195,69 +195,68 @@ function ActionTableRow({ name, target, character }: { name: string; target: Wea
 
         return (
             <tr onClick={ () => setFocusItem(target, name) } className="cursor-pointer">
-                <td className="w-2/6">{ name }</td>
-                <td className="w-1/6">{ range }</td>
-                <td className="w-1/6">{ hitText }</td>
-                <td className="w-1/6">{ `${damage} ${capitalizeFirstLetter(damageType)}` }</td>
-                <td className="w-1/6">
-                    <div className="flex flex-wrap gap-1">
-                        { target.properties
-                            ? Array.from(target.properties)
-                                .map((prop) => formatPropertyKey(prop))
-                                .join(", ")
-                            : "" }
-                        <button
-                            type="button"
-                            className="btn btn-xs btn-outline"
-                            onClick={ (event) => {
-                                event.stopPropagation();
-                                addRoll(rollAttack(character, target));
-                            } }
-                        >
-                            Attack
-                        </button>
-                        <button
-                            type="button"
-                            className="btn btn-xs btn-outline"
-                            onClick={ (event) => {
-                                event.stopPropagation();
-                                addRoll(rollWeaponDamage(character, target));
-                            } }
-                        >
-                            Damage
-                        </button>
-                    </div>
+                <td className="w-2/6 px-3 py-3">{ name }</td>
+                <td className="w-1/6 px-3 py-3">{ range }</td>
+                <td className="w-1/6 px-3 py-3">
+                    <button
+                        type="button"
+                        className="btn btn-xs btn-outline font-semibold tabular-nums"
+                        onClick={ (event) => {
+                            event.stopPropagation();
+                            addRoll(rollAttack(character, target));
+                        } }
+                    >
+                        { hitText }
+                    </button>
+                </td>
+                <td className="w-1/6 px-3 py-3">
+                    <button
+                        type="button"
+                        className="btn btn-xs btn-outline tabular-nums"
+                        onClick={ (event) => {
+                            event.stopPropagation();
+                            addRoll(rollWeaponDamage(character, target));
+                        } }
+                    >
+                        { `${damage} ${capitalizeFirstLetter(damageType)}` }
+                    </button>
+                </td>
+                <td className="w-1/6 px-3 py-3 text-xs opacity-70">
+                    { target.properties
+                        ? Array.from(target.properties)
+                            .map((prop) => formatPropertyKey(prop))
+                            .join(", ")
+                        : "" }
                 </td>
             </tr>
         );
     }
 
     if (isFeature(target)) {
+        const damageLabel = target.damage
+            ? `${target.damage.diceCount}d${target.damage.diceValue}${target.damage.type ? ` ${capitalizeFirstLetter(target.damage.type)}` : ""}`
+            : null;
+
         return (
             <tr onClick={ () => setFocusItem(target, name) } className="cursor-pointer">
-                <td className="w-2/6">{ name }</td>
-                <td className="w-1/6">{ target.range ? `${target.range}ft` : "—" }</td>
-                <td className="w-1/6">--</td>
-                <td className="w-1/6">
-                    <div className="flex flex-wrap items-center gap-1">
-                        { target.damage
-                            ? `${target.damage.diceCount}d${target.damage.diceValue}${target.damage.type ? ` ${capitalizeFirstLetter(target.damage.type)}` : ""}`
-                            : "--" }
-                        { target.damage && (
-                            <button
-                                type="button"
-                                className="btn btn-xs btn-outline"
-                                onClick={ (event) => {
-                                    event.stopPropagation();
-                                    addRoll(rollFeatureDamage(target));
-                                } }
-                            >
-                                Roll
-                            </button>
-                        ) }
-                    </div>
+                <td className="w-2/6 px-3 py-3">{ name }</td>
+                <td className="w-1/6 px-3 py-3">{ target.range ? `${target.range}ft` : "—" }</td>
+                <td className="w-1/6 px-3 py-3">--</td>
+                <td className="w-1/6 px-3 py-3">
+                    { damageLabel ? (
+                        <button
+                            type="button"
+                            className="btn btn-xs btn-outline tabular-nums"
+                            onClick={ (event) => {
+                                event.stopPropagation();
+                                addRoll(rollFeatureDamage(target));
+                            } }
+                        >
+                            { damageLabel }
+                        </button>
+                    ) : "--" }
                 </td>
-                <td className="w-1/6">
+                <td className="w-1/6 px-3 py-3">
                     { target.name === "Sneak Attack" && (
                         <label className="flex items-center gap-1 text-xs" onClick={ (event) => event.stopPropagation() }>
                             <input
@@ -283,10 +282,10 @@ function ActionTableRow({ name, target, character }: { name: string; target: Wea
     if (isSpellEntry(target)) {
         return (
             <tr>
-                <td className="w-2/6">{ target.spell.name || name }</td>
-                <td className="w-1/6">{ formatSpellRange(target.spell) }</td>
-                <td className="w-1/6">{ formatSpellHitOrDC(character, name, target.spell) }</td>
-                <td className="w-1/6">
+                <td className="w-2/6 px-3 py-3">{ target.spell.name || name }</td>
+                <td className="w-1/6 px-3 py-3">{ formatSpellRange(target.spell) }</td>
+                <td className="w-1/6 px-3 py-3">{ formatSpellHitOrDC(character, name, target.spell) }</td>
+                <td className="w-1/6 px-3 py-3">
                     { formatSpellEffect(
                         target.spell,
                         target.spell.damage
@@ -294,7 +293,7 @@ function ActionTableRow({ name, target, character }: { name: string; target: Wea
                             : undefined,
                     ) }
                 </td>
-                <td className="w-1/6">{ target.spell.components.verbal ? "V" : "" } { target.spell.components.somatic ? "S" : "" } { target.spell.components.material ? "M" : "" }</td>
+                <td className="w-1/6 px-3 py-3">{ target.spell.components.verbal ? "V" : "" } { target.spell.components.somatic ? "S" : "" } { target.spell.components.material ? "M" : "" }</td>
             </tr>
         );
     }
