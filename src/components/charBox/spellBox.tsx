@@ -508,45 +508,43 @@ function SpellTable({
                                 {formatSpellRange(spell)}
                             </td>
                             <td className="px-3 py-3 align-top text-sm text-base-content/90">
-                                {formatSpellHitOrDC(character, spellKey, spell)}
+                                {spell.isAttackRoll ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn-xs btn-outline font-semibold tabular-nums"
+                                        onClick={() => addRoll(rollSpellAttack(character, spellKey))}
+                                    >
+                                        {formatSpellHitOrDC(character, spellKey, spell)}
+                                    </button>
+                                ) : (
+                                    formatSpellHitOrDC(character, spellKey, spell)
+                                )}
                             </td>
                             <td className="px-3 py-3 align-top text-sm text-base-content/90 tabular-nums">
-                                {formatSpellEffect(
-                                    spell,
-                                    spell.damage
-                                        ? resolveSpellDamageDice(character, spellKey, levelToConsume)
-                                        : undefined,
+                                {spell.damage ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn-xs btn-outline tabular-nums"
+                                        onClick={() =>
+                                            addRoll(rollSpellDamage(character, spellKey, levelToConsume))
+                                        }
+                                    >
+                                        {formatSpellEffect(
+                                            spell,
+                                            resolveSpellDamageDice(character, spellKey, levelToConsume),
+                                        )}
+                                    </button>
+                                ) : (
+                                    formatSpellEffect(spell)
                                 )}
                             </td>
                             <td className="px-3 py-3 text-right align-top">
-                                <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                    <CastButton
-                                        spellcasting={spellcasting}
-                                        spellKey={spellKey}
-                                        entry={entry}
-                                        levelToConsume={levelToConsume}
-                                    />
-                                    {spell.isAttackRoll && (
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline"
-                                            onClick={() => addRoll(rollSpellAttack(character, spellKey))}
-                                        >
-                                            Roll Attack
-                                        </button>
-                                    )}
-                                    {spell.damage && (
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline"
-                                            onClick={() =>
-                                                addRoll(rollSpellDamage(character, spellKey, levelToConsume))
-                                            }
-                                        >
-                                            Roll Damage
-                                        </button>
-                                    )}
-                                </div>
+                                <CastButton
+                                    spellcasting={spellcasting}
+                                    spellKey={spellKey}
+                                    entry={entry}
+                                    levelToConsume={levelToConsume}
+                                />
                             </td>
                         </tr>
                     );
