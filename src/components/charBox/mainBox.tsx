@@ -56,11 +56,14 @@ function BackgroundPanel() {
             <div>
                 <h3 className="font-semibold">Proficiencies</h3>
                 <p>Skills: { background.proficiencies.skills.length ? background.proficiencies.skills.map(camelCaseToTitleCase).join(", ") : "None" }</p>
-                <p>Tools: { background.proficiencies.tools.size ? Array.from(background.proficiencies.tools).join(", ") : "None" }</p>
+                <p>Tools: { background.proficiencies.tools.size ? Array.from(background.proficiencies.tools).map(camelCaseToTitleCase).join(", ") : "None" }</p>
                 <p>
                     Languages: { background.proficiencies.languages.size
                         ? Array.from(background.proficiencies.languages.entries())
-                            .map(([ language, count ]) => count > 1 ? `${language} (${count})` : language)
+                            .map(([ language, count ]) => {
+                                const label = camelCaseToTitleCase(language);
+                                return count > 1 ? `${label} (${count})` : label;
+                            })
                             .join(", ")
                         : "None" }
                 </p>
@@ -150,7 +153,7 @@ export default function MainBox() {
                     </button>
                 )) }
             </div>
-            <div className="min-h-[420px] bg-base-100 p-4 sm:p-5">
+            <div className="h-[min(70vh,36rem)] min-h-[420px] overflow-y-auto bg-base-100 p-4 sm:p-6">
                 { activeTab === "Actions" && <ActionBox /> }
                 { activeTab === "Spells" && <SpellBox /> }
                 { activeTab === "Inventory" && <InventoryBox /> }
