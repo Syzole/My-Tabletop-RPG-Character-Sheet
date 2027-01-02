@@ -1,11 +1,13 @@
-import useCharacterStore from "@/stores/CharacterStore";
+import { useCharacterSession } from "@/components/CharacterSessionProvider";
 import useFocusStore from "@/stores/FocusStore";
 import { getAllFeatures } from "@/utils/feature";
 import { getUnlockedFeaturesByLevel } from "@/utils/featureUnlocks";
+import { camelCaseToTitleCase } from "@/utils/text";
 
 export default function CharacterFeatureBox() {
-  const { character } = useCharacterStore();
+  const { record } = useCharacterSession();
   const { setFocusItem } = useFocusStore();
+  const character = record.character;
 
   if (!character) {
     return <div>No character selected.</div>;
@@ -20,30 +22,28 @@ export default function CharacterFeatureBox() {
   if (featureEntries.length === 0) {
     return <p className="text-sm opacity-60">No features available.</p>;
   }
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead className="text-[11px] uppercase tracking-wider opacity-60">
-          <tr className="border-b border-base-300">
-            <th className="w-1/4 px-3 py-2 font-semibold">Feature</th>
-            <th className="px-3 py-2 font-semibold">Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          { featureEntries.map(([ name, feature ]) => (
-            <tr
-              key={ name }
-              className="cursor-pointer border-b border-base-200 transition-colors last:border-b-0 hover:bg-base-200/50"
-              onClick={ () => setFocusItem(feature, name) }
-            >
-              <td className="px-3 py-2 align-top font-medium">{ name }</td>
-              <td className="whitespace-pre-line px-3 py-2 align-top text-xs opacity-80">
-                { feature.description }
-              </td>
-            </tr>
-          )) }
-        </tbody>
-      </table>
-    </div>
+    <ul className="divide-y divide-base-200">
+      { featureEntries.map(([ name, feature ]) => (
+        <li key={ name }>
+          <button
+            type="button"
+            className="flex w-full flex-col gap-1 px-1 py-3 text-left transition-colors hover:bg-base-200/50 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+            onClick={ () => setFocusItem(feature, name) }
+          >
+            <span className="flex flex-col">
+              <span className="font-medium">{ name }</span>
+              <span className="text-xs opacity-60">
+                { feature.source ?? camelCaseToTitleCase(feature.type) }
+              </span>
+            </span>
+            <span className="line-clamp-2 text-xs opacity-80 sm:max-w-[60%]">
+              { feature.description }
+            </span>
+          </button>
+        </li>
+      )) }
+    </ul>
   );
 }
