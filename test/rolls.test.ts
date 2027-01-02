@@ -11,6 +11,7 @@ import {
 	rollAbilityCheck,
 	rollAttack,
 	rollFeatureDamage,
+	rollInitiative,
 	rollSavingThrow,
 	rollSkillCheck,
 	rollSpellAttack,
@@ -263,6 +264,26 @@ describe("ability checks", () => {
 		expect(advantage.total).toBe(18);
 
 		expect(rollAbilityCheck(character, "strength", "normal", () => 0).flags).toEqual(["Natural 1"]);
+	});
+});
+
+describe("initiative", () => {
+	it("rolls initiative using the character's initiative modifier", () => {
+		const character = makeRollCharacter();
+
+		expect(rollInitiative(character, "normal", () => 0.5)).toEqual({
+			kind: "d20",
+			label: "Initiative",
+			dice: [11],
+			modifier: 2,
+			total: 13,
+			natural: 11,
+			flags: [],
+		});
+
+		const advantage = rollInitiative(character, "advantage", sequenceRng(0.2, 0.7));
+		expect(advantage.natural).toBe(15);
+		expect(advantage.total).toBe(17);
 	});
 });
 

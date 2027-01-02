@@ -5,6 +5,7 @@ import type { SkillName } from "@/types/skills";
 import type { Stats } from "@/types/stats";
 import {
 	calculateAttackBonus,
+	calculateInitiative,
 	calculateWeaponDamageBonus,
 } from "@/utils/character";
 import {
@@ -98,6 +99,25 @@ export function rollSavingThrow(
 	return {
 		kind: "d20",
 		label: `${capitalize(stat)} Saving Throw`,
+		dice,
+		modifier,
+		total: natural + modifier,
+		natural,
+		flags: naturalFlags(natural),
+	};
+}
+
+export function rollInitiative(
+	character: Character,
+	mode: RollMode = "normal",
+	rng: Rng = Math.random,
+): RollResult {
+	const modifier = calculateInitiative(character);
+	const { dice, natural } = rollD20(mode, rng);
+
+	return {
+		kind: "d20",
+		label: "Initiative",
 		dice,
 		modifier,
 		total: natural + modifier,

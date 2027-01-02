@@ -10,7 +10,7 @@ import { calculateSavingThrow } from "@/utils/savingThrows";
 import { calculateSkillModifier } from "@/utils/skills";
 import { camelCaseToTitleCase } from "@/utils/text";
 import { calculateProficiencyBonus } from "@/utils/proficiency";
-import { rollAbilityCheck, rollSavingThrow, rollSkillCheck } from "@/utils/rolls";
+import { rollAbilityCheck, rollInitiative, rollSavingThrow, rollSkillCheck } from "@/utils/rolls";
 import { ALIGNMENTS } from "@/constants/alignments";
 
 // Importing sub-components for the D&D character sheet
@@ -289,6 +289,7 @@ export default function DnDCharacterStatsSheet() {
 										? "+" + calculateInitiative(character)
 										: calculateInitiative(character)
 								}
+								onRoll={ (mode) => addRoll(rollInitiative(character, mode)) }
 							/>
 							<StatBox2
 								label="Speed"
